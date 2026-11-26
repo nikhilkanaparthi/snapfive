@@ -7,7 +7,7 @@ import { loadEnv } from './config/env';
 
 async function bootstrap() {
   const env = loadEnv();
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true }); // raw body for webhook HMAC;
   app.use(helmet());
   app.enableCors({ origin: env.WEB_ORIGIN, credentials: false });
   app.enableShutdownHooks();

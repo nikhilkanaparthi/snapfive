@@ -56,3 +56,20 @@ export function formatInr(paise: number): string {
     maximumFractionDigits: 0,
   }).format(paise / 100);
 }
+
+/**
+ * Split a GST-inclusive price into taxable value + tax. Intra-state supply
+ * (same state code as the seller) → CGST + SGST; inter-state → IGST. The
+ * buyer's state comes from their GSTIN (first two digits) when they have one;
+ * otherwise (B2C) the seller's state is used.
+ */
+export function gstBreakdown(totalPaise: number, sellerState: string, buyerGstin?: string | null) {
+  const taxable = Math.round((totalPaise * 100) / (100 + 18));
+  const tax = totalPaise - taxable;
+  const buyerState = buyerGstin?.slice(0, 2) ?? sellerState;
+  if (buyerState === sellerState) {
+    const cgst = Math.floor(tax / 2);
+    return { taxable, cgst, sgst: tax - cgst, igst: 0 };
+  }
+  return { taxable, cgst: 0, sgst: 0, igst: tax };
+}

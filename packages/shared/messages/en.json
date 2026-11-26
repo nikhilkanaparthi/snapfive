@@ -91,7 +91,9 @@
     "byline": "Photos by {name}",
     "inviteMessage": "{inviter} from {studio} invited you to see photos from “{event}” on {app}. Open your private link (works only for you, expires in 7 days): {link}",
     "inviteSubject": "Photos from {event} — {studio}",
-    "inviteMessageAnon": "{studio} invited you to see photos from “{event}” on {app}. Open your private link (works only for you, expires in 7 days): {link}"
+    "inviteMessageAnon": "{studio} invited you to see photos from “{event}” on {app}. Open your private link (works only for you, expires in 7 days): {link}",
+    "planReminder": "Your {app} studio plan for {studio} ends in {days} day(s), on {date}. Renew to keep sharing — after that, galleries become read-only for {grace} days and are then archived.",
+    "planReminderSubject": "Your {app} plan ends in {days} day(s)"
   },
   "personal": {
     "audienceTitle": "For your own event",
@@ -113,7 +115,9 @@
     "byline": "Shared by {name}",
     "inviteMessage": "{inviter} invited you to see photos from “{event}” on {app}. Open your private link (works only for you, expires in 7 days): {link}",
     "inviteSubject": "Photos from {event}",
-    "inviteMessageAnon": "You’ve been invited to see photos from “{event}” on {app}. Open your private link (works only for you, expires in 7 days): {link}"
+    "inviteMessageAnon": "You’ve been invited to see photos from “{event}” on {app}. Open your private link (works only for you, expires in 7 days): {link}",
+    "planReminder": "Your {app} event plan for “{event}” ends in {days} day(s), on {date}. Renew to keep sharing — after that, the gallery becomes read-only for {grace} days and is then archived.",
+    "planReminderSubject": "Your {app} event plan ends in {days} day(s)"
   },
   "onboarding": {
     "question": "Who's setting up {app}?",

@@ -176,3 +176,18 @@ export const groupSchema = z
   .object({ name: z.string().trim().min(1).max(60), albumIds: z.array(uuid).max(100) })
   .strict();
 export type GroupInput = z.infer<typeof groupSchema>;
+
+// ---------- Sprint 5: downloads & billing ----------
+export const createZipSchema = z.object({ albumId: uuid.optional() }).strict();
+export const createOrderSchema = z
+  .object({ planId: z.string().min(3).max(40), eventId: uuid.optional() })
+  .strict();
+export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+export const verifyPaymentSchema = z
+  .object({
+    razorpay_order_id: z.string().min(5).max(60),
+    razorpay_payment_id: z.string().min(5).max(60),
+    razorpay_signature: z.string().regex(/^[0-9a-f]{64}$/),
+  })
+  .strict();
+export type VerifyPaymentInput = z.infer<typeof verifyPaymentSchema>;

@@ -71,7 +71,7 @@ function Frame({ children }: { children: ReactNode }) {
     { href: '/dashboard', icon: LayoutGrid, label: 'Events' },
     { href: '/dashboard/clients', icon: UserRound, label: t('clients') },
     { href: '/dashboard/team', icon: Users, label: t('team') },
-    { href: null, icon: Shield, label: t('plan') },
+    { href: owner ? '/dashboard/plan' : null, icon: Shield, label: t('plan') },
     { href: owner ? '/dashboard/trash' : null, icon: Trash2, label: 'Trash' },
     { href: owner ? '/dashboard/activity' : null, icon: Activity, label: 'Activity' },
     { href: null, icon: Settings, label: 'Branding' },
@@ -117,7 +117,9 @@ function Frame({ children }: { children: ReactNode }) {
             <p className="font-medium">
               {t('plan')} · {plan.storageGb / 1024} TB
             </p>
-            <p className="mt-1 text-ivory/60">Plans arrive in Sprint 5</p>
+            <p className="mt-1 text-ivory/60">
+              {owner ? 'Manage in Plan' : 'Managed by the owner'}
+            </p>
           </div>
           <button
             onClick={() => void signOut()}

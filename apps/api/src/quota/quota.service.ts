@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { TRIAL_STORAGE_BYTES } from '@snap5/shared';
+import { TRIAL_DAYS, TRIAL_STORAGE_BYTES } from '@snap5/shared';
 import { sql } from '@snap5/db';
 import { DbService, type AppTx } from '../db/db.module';
 
@@ -14,8 +14,24 @@ export interface QuotaInfo {
  */
 @Injectable()
 export class QuotaService {
-  async limitBytes(_tx: AppTx, _workspaceId: string): Promise<number> {
-    return TRIAL_STORAGE_BYTES;
+  /**
+   * Paid storage (active or grace plans). A workspace that has never paid gets
+   * the trial allowance for TRIAL_DAYS; after that, nothing until it buys a plan.
+   */
+  async limitBytes(tx: AppTx, workspaceId: string): Promise<number> {
+    const [p] = await DbService.rows<{
+      storage_bytes: string;
+      ever_paid: boolean;
+      created_at: string;
+    }>(
+      tx,
+      sql`select storage_bytes, ever_paid, created_at from app.workspace_plan(${workspaceId}::uuid)`,
+    );
+    if (!p) return 0;
+    const paid = Number(p.storage_bytes);
+    if (paid > 0) return paid;
+    const inTrial = !p.ever_paid && Date.now() - Date.parse(p.created_at) < TRIAL_DAYS * 86_400_000;
+    return inTrial ? TRIAL_STORAGE_BYTES : 0;
   }
 
   async info(tx: AppTx, workspaceId: string): Promise<QuotaInfo> {

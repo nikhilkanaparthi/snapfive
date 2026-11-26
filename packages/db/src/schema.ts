@@ -54,6 +54,15 @@ export const themeFont = pgEnum('theme_font', ['serif', 'serif_italic', 'sans'])
 export const overlayMode = pgEnum('overlay_mode', ['dark', 'light', 'blur']);
 export const themeTransition = pgEnum('theme_transition', ['crossfade', 'zoom']);
 export const themePlacement = pgEnum('theme_placement', ['cover', 'cover_and_grid']);
+export const zipStatus = pgEnum('zip_status', ['queued', 'building', 'ready', 'failed', 'expired']);
+export const zipQuality = pgEnum('zip_quality', ['original', 'web']);
+export const orderStatus = pgEnum('order_status', ['created', 'paid', 'failed']);
+export const subscriptionStatus = pgEnum('subscription_status', [
+  'active',
+  'grace',
+  'archived',
+  'deleted',
+]);
 export const mediaKind = pgEnum('media_kind', ['image', 'video', 'audio']);
 export const photoStatus = pgEnum('photo_status', ['pending', 'processing', 'ready', 'failed']);
 
@@ -448,4 +457,112 @@ export const groupAlbums = pgTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.groupId, t.albumId] })],
+);
+
+/** Album/event ZIP downloads: built by the worker, tied to the requesting user. */
+export const zipExports = pgTable(
+  'zip_exports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id),
+    albumId: uuid('album_id').references(() => albums.id),
+    requestedBy: uuid('requested_by')
+      .notNull()
+      .references(() => users.id),
+    quality: zipQuality('quality').notNull(),
+    /** Snapshot of exactly the photos the requester could see at request time. */
+    photoIds: uuid('photo_ids').array().notNull(),
+    status: zipStatus('status').notNull().default('queued'),
+    parts: jsonb('parts').$type<{ key: string; bytes: number; count: number }[]>(),
+    totalBytes: bigint('total_bytes', { mode: 'number' }),
+    error: text('error'),
+    expiresAt: ts('expires_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.requestedBy), index().on(t.eventId)],
+);
+
+/** Razorpay orders; amounts in paise. */
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    eventId: uuid('event_id').references(() => events.id),
+    planId: text('plan_id').notNull(),
+    amountPaise: integer('amount_paise').notNull(),
+    currency: text('currency').notNull().default('INR'),
+    razorpayOrderId: text('razorpay_order_id').unique(),
+    razorpayPaymentId: text('razorpay_payment_id').unique(),
+    status: orderStatus('status').notNull().default('created'),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    paidAt: ts('paid_at'),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** Prepaid storage × period. Studio plans are pooled (event_id NULL). */
+export const subscriptions = pgTable(
+  'subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    eventId: uuid('event_id').references(() => events.id),
+    planId: text('plan_id').notNull(),
+    storageBytes: bigint('storage_bytes', { mode: 'number' }).notNull(),
+    startsAt: ts('starts_at').notNull(),
+    endsAt: ts('ends_at').notNull(),
+    status: subscriptionStatus('status').notNull().default('active'),
+    orderId: uuid('order_id').references(() => orders.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** GST tax invoices (studios with GSTIN) and receipts (personal). */
+export const invoices = pgTable('invoices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id),
+  orderId: uuid('order_id')
+    .notNull()
+    .unique()
+    .references(() => orders.id),
+  number: text('number').notNull().unique(),
+  kind: text('kind').notNull(), // 'tax_invoice' | 'receipt'
+  buyerName: text('buyer_name').notNull(),
+  buyerGstin: text('buyer_gstin'),
+  description: text('description').notNull(),
+  taxablePaise: integer('taxable_paise').notNull(),
+  cgstPaise: integer('cgst_paise').notNull().default(0),
+  sgstPaise: integer('sgst_paise').notNull().default(0),
+  igstPaise: integer('igst_paise').notNull().default(0),
+  totalPaise: integer('total_paise').notNull(),
+  issuedAt: ts('issued_at').notNull().defaultNow(),
+});
+
+/** Lifecycle reminders already sent (prevents duplicates across daily runs). */
+export const lifecycleNotices = pgTable(
+  'lifecycle_notices',
+  {
+    subscriptionId: uuid('subscription_id')
+      .notNull()
+      .references(() => subscriptions.id),
+    kind: text('kind').notNull(),
+    sentAt: ts('sent_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.subscriptionId, t.kind] })],
 );

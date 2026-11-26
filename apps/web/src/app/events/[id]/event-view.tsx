@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Check,
   CheckSquare,
+  Download,
   ImagePlus,
   Loader2,
   Lock,
@@ -25,6 +26,7 @@ import { RequireAuth } from '@/components/auth/require-auth';
 import { EventBackground } from '@/components/backgrounds/event-background';
 import { DecorPanel } from '@/components/decor/decor-panel';
 import { PeoplePanel } from '@/components/people/people-panel';
+import { DownloadsPanel } from '@/components/downloads/downloads-panel';
 import { DecorPlayer, MusicButton } from '@/components/decor/decor-player';
 import { Uploader } from '@/components/events/uploader';
 import { openLightbox } from '@/components/gallery/lightbox-pswp';
@@ -95,6 +97,7 @@ function Gallery({ ev }: { ev: EventDetail }) {
   const [settings, setSettings] = useState(false);
   const [decorOpen, setDecorOpen] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
+  const [downloadsOpen, setDownloadsOpen] = useState(false);
   const [newAlbum, setNewAlbum] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -392,6 +395,12 @@ function Gallery({ ev }: { ev: EventDetail }) {
                     <CheckSquare className="h-4 w-4" /> Select
                   </ToolButton>
                 )}
+                {canDownload && photos.length > 0 && (
+                  <ToolButton dark={dark} onClick={() => setDownloadsOpen(true)}>
+                    <Download className="h-4 w-4" />{' '}
+                    <span className="hidden sm:inline">Download</span>
+                  </ToolButton>
+                )}
                 {p['member.invite'] && (
                   <ToolButton dark={dark} onClick={() => setPeopleOpen(true)}>
                     <UserPlus className="h-4 w-4" />{' '}
@@ -418,6 +427,23 @@ function Gallery({ ev }: { ev: EventDetail }) {
         </div>
       </div>
 
+      {ev.status !== 'active' && (
+        <div className="container pt-4">
+          <p className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {ev.status === 'grace'
+              ? 'This event’s plan has ended, so it’s read-only for now. Renew to add photos again.'
+              : 'This event is archived — only you can see it. Renew the plan to restore it for everyone.'}
+            {ev.role === 'owner' && (
+              <a
+                href={ev.workspaceType === 'studio' ? '/dashboard/plan' : '/host/plan'}
+                className="ml-2 font-medium underline"
+              >
+                Renew plan
+              </a>
+            )}
+          </p>
+        </div>
+      )}
       {actionError && (
         <div className="container pt-4">
           <p className="rounded-xl bg-rose-500/10 px-4 py-2 text-sm text-rose-600">{actionError}</p>
@@ -525,6 +551,13 @@ function Gallery({ ev }: { ev: EventDetail }) {
           open={uploading}
           onClose={() => setUploading(false)}
           onUploaded={refresh}
+        />
+      )}
+      {downloadsOpen && (
+        <DownloadsPanel
+          eventId={ev.id}
+          album={album ? { id: album.id, name: album.name } : null}
+          onClose={() => setDownloadsOpen(false)}
         />
       )}
       {peopleOpen && (

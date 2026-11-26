@@ -46,3 +46,18 @@ export const TRIAL_STORAGE_BYTES = 2 * 1024 * 1024 * 1024;
 
 /** Event invite links expire after this many days. */
 export const EVENT_INVITE_TTL_DAYS = 7;
+
+// ---------- Sprint 5: lifecycle, downloads, billing ----------
+/** Read-only grace after a plan ends (CLAUDE.md: 15–30 days). PLACEHOLDER: confirm. */
+export const GRACE_DAYS = 21;
+/** After grace, events are archived (owner-only) for this long, then deleted. */
+export const ARCHIVE_DAYS = 30;
+/** Free trial length for new workspaces (with TRIAL_STORAGE_BYTES). PLACEHOLDER: confirm. */
+export const TRIAL_DAYS = 30;
+/** ZIP links expire after this many hours (within the 24–72h policy). */
+export const ZIP_TTL_HOURS = 48;
+/** Max size of one ZIP part. */
+export const ZIP_PART_BYTES = 2 * 1024 * 1024 * 1024;
+/** GST on SaaS (SAC 998315 — hosting & IT infrastructure). Plan prices are GST-inclusive. */
+export const GST_RATE_PERCENT = 18;
+export const GST_SAC = '998315';

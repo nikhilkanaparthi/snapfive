@@ -1,0 +1,214 @@
+/**
+ * ZIP + lifecycle jobs, run AS the least-privilege worker role on an embedded
+ * Postgres with all migrations — a missing grant fails these tests.
+ */
+import {
+  createPgliteDb,
+  eq,
+  events,
+  photos,
+  sql,
+  subscriptions,
+  zipExports,
+  type Db,
+} from '@snap5/db';
+import { inflateRawSync } from 'node:zlib';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { runLifecycle } from './jobs/lifecycle.job';
+import { runZipJob } from './jobs/zip.job';
+import type { NotifyJob } from './notify';
+import { objectKey } from './storage';
+import { FakeStore } from './test/fake-store';
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const OWNER = id(1),
+  GUEST = id(2),
+  WS = id(100),
+  EV = id(200),
+  EV_OLD = id(201),
+  ALB = id(300),
+  ALB2 = id(301);
+const P1 = id(400),
+  P2 = id(401),
+  P_HIDDEN = id(402),
+  P_TRASH = id(403);
+const DAY = 86_400_000;
+let db: Db;
+let close: () => Promise<void>;
+let exec: (q: string) => Promise<unknown>;
+const store = new FakeStore();
+
+/** Run a job as snap5_worker inside a transaction (like production). */
+const asWorker = <T>(fn: (tx: Db) => Promise<T>) =>
+  db.transaction(async (tx) => {
+    await tx.execute(sql`set local role snap5_worker`);
+    return fn(tx as unknown as Db);
+  });
+
+beforeAll(async () => {
+  const h = await createPgliteDb();
+  db = h.db as unknown as Db;
+  close = h.close;
+  exec = (q) => h.client.exec(q);
+  await exec(`
+    insert into users (id, firebase_uid, phone) values ('${OWNER}','o','+919800000001'),('${GUEST}','g','+919800000002');
+    insert into workspaces (id, type, name, owner_user_id, created_at) values ('${WS}','studio','Lumen','${OWNER}', now() - interval '400 days');
+    insert into workspace_members (workspace_id, user_id, role) values ('${WS}','${OWNER}','owner');
+    insert into events (id, workspace_id, type, title, created_by) values ('${EV}','${WS}','wedding','W','${OWNER}'),('${EV_OLD}','${WS}','custom','Old','${OWNER}');
+    insert into albums (id, event_id, workspace_id, name) values ('${ALB}','${EV}','${WS}','Haldi'),('${ALB2}','${EV}','${WS}','Mehendi');
+    insert into photos (id, workspace_id, event_id, album_id, original_bytes, web_bytes, uploaded_by, status, filename) values
+      ('${P1}','${WS}','${EV}','${ALB}',10,8,'${OWNER}','ready','IMG_1.jpg'),
+      ('${P2}','${WS}','${EV}','${ALB}',10,8,'${OWNER}','ready','IMG_1.jpg'),
+      ('${P_HIDDEN}','${WS}','${EV}','${ALB2}',10,8,'${OWNER}','ready','secret.jpg'),
+      ('${P_TRASH}','${WS}','${EV}','${ALB}',10,8,'${OWNER}','ready','trash.jpg');
+  `);
+  for (const [pid, ,] of [[P1], [P2], [P_HIDDEN], [P_TRASH]]) {
+    const [p] = await db.select().from(photos).where(eq(photos.id, pid!));
+    for (const v of ['original', 'web', 'thumb'] as const)
+      store.objects.set(
+        objectKey(WS, EV, v, p!.objectKey, v === 'original' ? '' : '.webp'),
+        Buffer.from(`${v}:${pid}`),
+      );
+  }
+});
+
+describe('ZIP job', () => {
+  it('zips exactly the snapshotted photos, de-duplicates names, splits parts', async () => {
+    const [e] = await db
+      .insert(zipExports)
+      .values({
+        workspaceId: WS,
+        eventId: EV,
+        requestedBy: GUEST,
+        quality: 'web',
+        photoIds: [P1, P2],
+        expiresAt: new Date(Date.now() + DAY),
+      })
+      .returning();
+    await asWorker((tx) => runZipJob(tx, store, { exportId: e!.id }, 1)); // 1 byte → one photo per part
+    const [done] = await db.select().from(zipExports).where(eq(zipExports.id, e!.id));
+    expect(done!.status).toBe('ready');
+    expect(done!.parts).toHaveLength(2);
+    const all = done!.parts!.map((p) => store.objects.get(p.key)!.toString('latin1')).join('');
+    expect(all).toContain('Haldi/IMG_1.webp');
+    expect(all).toContain('Haldi/IMG_1 (2).webp');
+    expect(all).not.toContain('secret'); // not in the requester's snapshot
+    expect(all).not.toContain('original:'); // web quality only
+    void inflateRawSync;
+  });
+});
+
+describe('lifecycle job', () => {
+  const sent: NotifyJob[] = [];
+  const notify = async (j: NotifyJob) => {
+    sent.push(j);
+  };
+
+  it('sends each reminder once', async () => {
+    await db.insert(subscriptions).values({
+      workspaceId: WS,
+      planId: 'studio-1t-12m',
+      storageBytes: 1,
+      startsAt: new Date(Date.now() - 300 * DAY),
+      endsAt: new Date(Date.now() + 6.5 * DAY),
+    });
+    const r1 = await asWorker((tx) => runLifecycle(tx, store, notify));
+    const r2 = await asWorker((tx) => runLifecycle(tx, store, notify));
+    expect(r1.reminders).toBe(1);
+    expect(r2.reminders).toBe(0);
+    expect(sent[0]).toMatchObject({
+      kind: 'plan-reminder',
+      channel: 'whatsapp',
+      to: '+919800000001',
+      vars: { days: '7' },
+    });
+  });
+
+  it('moves events forward: grace → archived → deleted (purged), never backwards', async () => {
+    const run = (daysAfterEnd: number) =>
+      asWorker((tx) =>
+        runLifecycle(tx, store, notify, new Date(Date.now() + (6.5 + daysAfterEnd) * DAY)),
+      );
+    await run(1);
+    expect(
+      (await db.select({ s: events.status }).from(events).where(eq(events.id, EV)))[0]!.s,
+    ).toBe('grace');
+    await run(25);
+    expect(
+      (await db.select({ s: events.status }).from(events).where(eq(events.id, EV)))[0]!.s,
+    ).toBe('archived');
+    const before = store.objects.size;
+    const r = await run(60);
+    expect(r.purgedEvents).toBeGreaterThanOrEqual(1);
+    expect(await db.select().from(events).where(eq(events.id, EV))).toEqual([]);
+    expect([...store.objects.keys()].some((k) => k.includes(`/events/${EV}/`))).toBe(false);
+    expect(store.objects.size).toBeLessThan(before);
+  });
+
+  it('purges trash older than 30 days, objects first', async () => {
+    // fresh event + a photo trashed 31 days ago (seeded as the owner: the delete guard applies)
+    const EV2 = id(210),
+      ALB3 = id(310),
+      PT = id(410);
+    await exec(`insert into events (id, workspace_id, type, title, created_by) values ('${EV2}','${WS}','custom','New','${OWNER}');
+      insert into albums (id, event_id, workspace_id, name) values ('${ALB3}','${EV2}','${WS}','A');
+      insert into photos (id, workspace_id, event_id, album_id, original_bytes, uploaded_by, status) values ('${PT}','${WS}','${EV2}','${ALB3}',5,'${OWNER}','ready');`);
+    await db.insert(subscriptions).values({
+      workspaceId: WS,
+      planId: 'studio-1t-12m',
+      storageBytes: 1,
+      startsAt: new Date(),
+      endsAt: new Date(Date.now() + 300 * DAY),
+    });
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${OWNER}, true)`);
+      await tx
+        .update(photos)
+        .set({ deletedAt: new Date(Date.now() - 31 * DAY) })
+        .where(eq(photos.id, PT));
+    });
+    const [p] = await db.select().from(photos).where(eq(photos.id, PT));
+    store.objects.set(objectKey(WS, EV2, 'original', p!.objectKey), Buffer.from('x'));
+    const r = await asWorker((tx) => runLifecycle(tx, store, notify));
+    expect(r.purgedPhotos).toBe(1);
+    expect(await db.select().from(photos).where(eq(photos.id, PT))).toEqual([]);
+    expect(store.objects.has(objectKey(WS, EV2, 'original', p!.objectKey))).toBe(false);
+  });
+
+  it('expires old ZIPs and closes out abandoned uploads', async () => {
+    const EV3 = id(220),
+      ALB4 = id(320),
+      PP = id(420);
+    await exec(`insert into events (id, workspace_id, type, title, created_by) values ('${EV3}','${WS}','custom','Z','${OWNER}');
+      insert into albums (id, event_id, workspace_id, name) values ('${ALB4}','${EV3}','${WS}','A');
+      insert into photos (id, workspace_id, event_id, album_id, original_bytes, uploaded_by, status, upload_id, created_at)
+        values ('${PP}','${WS}','${EV3}','${ALB4}',5,'${OWNER}','pending','up-1', now() - interval '2 days');`);
+    const [z] = await db
+      .insert(zipExports)
+      .values({
+        workspaceId: WS,
+        eventId: EV3,
+        requestedBy: GUEST,
+        quality: 'web',
+        photoIds: [],
+        status: 'ready',
+        parts: [{ key: 'zipkey', bytes: 1, count: 0 }],
+        expiresAt: new Date(Date.now() - 1000),
+      })
+      .returning();
+    store.objects.set('zipkey', Buffer.from('z'));
+    const r = await asWorker((tx) => runLifecycle(tx, store, notify));
+    expect(r.expiredZips).toBeGreaterThanOrEqual(1);
+    expect(store.objects.has('zipkey')).toBe(false);
+    expect((await db.select().from(zipExports).where(eq(zipExports.id, z!.id)))[0]!.status).toBe(
+      'expired',
+    );
+    expect((await db.select().from(photos).where(eq(photos.id, PP)))[0]!.status).toBe('failed');
+    expect(store.aborted).toContain('up-1');
+  });
+
+  it('cleans up', async () => {
+    await close();
+    expect(EV_OLD).toBeTruthy();
+  });
+});

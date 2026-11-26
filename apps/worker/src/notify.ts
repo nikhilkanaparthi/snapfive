@@ -6,10 +6,20 @@ import messages from '@snap5/shared/messages/en.json';
 
 export type Channel = 'whatsapp' | 'sms' | 'email';
 export interface NotifyJob {
+  kind?: 'event-invite' | 'plan-reminder';
   channel: Channel;
   to: string;
   audience: 'studio' | 'personal';
-  vars: { inviter: string | null; studio: string; event: string; app: string; link: string };
+  vars: {
+    inviter?: string | null;
+    studio: string;
+    event?: string;
+    app: string;
+    link?: string;
+    days?: string;
+    date?: string;
+    grace?: string;
+  };
 }
 
 export interface NotifyConfig {
@@ -23,7 +33,7 @@ export interface NotifyConfig {
   outboxFile: string;
 }
 
-export function render(template: string, vars: Record<string, string | null>) {
+export function render(template: string, vars: Record<string, string | null | undefined>) {
   return template.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
 }
 
@@ -112,8 +122,8 @@ export async function deliver(job: NotifyJob, cfg: NotifyConfig, http: typeof fe
                     to: [digits(job.to)],
                     components: {
                       body_1: { type: 'text', value: job.vars.inviter ?? job.vars.studio },
-                      body_2: { type: 'text', value: job.vars.event },
-                      body_3: { type: 'text', value: job.vars.link },
+                      body_2: { type: 'text', value: job.vars.event ?? '' },
+                      body_3: { type: 'text', value: job.vars.link ?? '' },
                     },
                   },
                 ],

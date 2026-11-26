@@ -1,9 +1,13 @@
 import {
+  AbortMultipartUploadCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
+import type { Readable } from 'node:stream';
 import type { WorkerEnv } from './env';
 
 export type Variant = 'original' | 'web' | 'thumb' | 'zip' | 'decor';
@@ -14,6 +18,10 @@ export interface Store {
   get(key: string, maxBytes: number): Promise<Buffer>;
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   deleteMany(keys: string[]): Promise<void>;
+  getStream(key: string): Promise<Readable>;
+  putStream(key: string, body: Readable, contentType: string): Promise<void>;
+  listPrefix(prefix: string): Promise<string[]>;
+  abortUpload(key: string, uploadId: string): Promise<void>;
 }
 
 export function s3Store(env: WorkerEnv): Store {
@@ -45,13 +53,45 @@ export function s3Store(env: WorkerEnv): Store {
       );
     },
     async deleteMany(keys) {
-      if (!keys.length) return;
-      await s3.send(
-        new DeleteObjectsCommand({
-          Bucket,
-          Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
-        }),
-      );
+      for (let i = 0; i < keys.length; i += 1000) {
+        const chunk = keys.slice(i, i + 1000);
+        if (chunk.length)
+          await s3.send(
+            new DeleteObjectsCommand({
+              Bucket,
+              Delete: { Objects: chunk.map((Key) => ({ Key })), Quiet: true },
+            }),
+          );
+      }
+    },
+    async getStream(Key) {
+      const r = await s3.send(new GetObjectCommand({ Bucket, Key }));
+      return r.Body as Readable;
+    },
+    async putStream(Key, Body, ContentType) {
+      await new Upload({
+        client: s3,
+        params: { Bucket, Key, Body, ContentType },
+        queueSize: 4,
+        partSize: 16 * 1024 * 1024,
+      }).done();
+    },
+    async listPrefix(Prefix) {
+      const keys: string[] = [];
+      let token: string | undefined;
+      do {
+        const r = await s3.send(
+          new ListObjectsV2Command({ Bucket, Prefix, ContinuationToken: token }),
+        );
+        r.Contents?.forEach((o) => o.Key && keys.push(o.Key));
+        token = r.IsTruncated ? r.NextContinuationToken : undefined;
+      } while (token);
+      return keys;
+    },
+    async abortUpload(Key, UploadId) {
+      await s3
+        .send(new AbortMultipartUploadCommand({ Bucket, Key, UploadId }))
+        .catch(() => undefined);
     },
   };
 }

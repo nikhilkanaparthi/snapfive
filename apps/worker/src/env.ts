@@ -19,6 +19,11 @@ const schema = z.object({
   SES_FROM_EMAIL: z.string().email().optional(),
   SES_REGION: z.string().optional(),
   OUTBOX_FILE: z.string().default('../../.data/outbox.log'),
+  ZIP_PART_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(2 * 1024 * 1024 * 1024),
 });
 export type WorkerEnv = z.infer<typeof schema>;
 

@@ -21,6 +21,10 @@ describe('loadEnv', () => {
       S3_ACCESS_KEY_ID: 'k',
       S3_SECRET_ACCESS_KEY: 's',
       REDIS_URL: 'redis://redis:6379',
+      RAZORPAY_KEY_ID: 'rzp_live_x',
+      RAZORPAY_KEY_SECRET: 's',
+      RAZORPAY_WEBHOOK_SECRET: 'w',
+      SELLER_GSTIN: '29AAAAA0000A1Z5',
     };
     expect(() => loadEnv(prod)).not.toThrow();
     expect(() => loadEnv({ ...prod, FIREBASE_AUTH_EMULATOR_HOST: 'x:1' })).toThrow(/emulator/);

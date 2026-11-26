@@ -1,9 +1,11 @@
 import { createDb } from '@snap5/db';
 import { APP_NAME } from '@snap5/shared';
-import { Worker, type Job } from 'bullmq';
+import { Queue, Worker, type Job } from 'bullmq';
 import { loadWorkerEnv } from './env';
 import { markDecorFailed, runDecorJob, type DecorJobData } from './jobs/decor.job';
 import { markPhotoFailed, runImageJob, type ImageJobData } from './jobs/image.job';
+import { runLifecycle } from './jobs/lifecycle.job';
+import { runZipJob, type ZipJobData } from './jobs/zip.job';
 import { deliver, type NotifyJob } from './notify';
 import { QUEUES } from './queues';
 import { s3Store } from './storage';
@@ -16,6 +18,17 @@ const connection = {
   host: url.hostname,
   port: Number(url.port || 6379),
   password: url.password || undefined,
+};
+
+const notifyCfg = {
+  production: env.NODE_ENV === 'production',
+  msg91AuthKey: env.MSG91_AUTH_KEY,
+  msg91SmsTemplateId: env.MSG91_SMS_TEMPLATE_ID,
+  msg91WhatsappNumber: env.MSG91_WHATSAPP_NUMBER,
+  msg91WhatsappTemplate: env.MSG91_WHATSAPP_TEMPLATE,
+  sesFrom: env.SES_FROM_EMAIL,
+  sesRegion: env.SES_REGION,
+  outboxFile: env.OUTBOX_FILE,
 };
 
 const lastAttempt = (job?: Job) => Boolean(job && job.attemptsMade >= (job.opts.attempts ?? 1));
@@ -37,29 +50,46 @@ const workers = [
   }),
   // Invite messages. Job data holds the invite link (with its token) only in
   // transit: completed jobs are removed immediately, failed ones after a day.
-  new Worker<NotifyJob>(
-    QUEUES.notify,
-    (job) =>
-      deliver(job.data, {
-        production: env.NODE_ENV === 'production',
-        msg91AuthKey: env.MSG91_AUTH_KEY,
-        msg91SmsTemplateId: env.MSG91_SMS_TEMPLATE_ID,
-        msg91WhatsappNumber: env.MSG91_WHATSAPP_NUMBER,
-        msg91WhatsappTemplate: env.MSG91_WHATSAPP_TEMPLATE,
-        sesFrom: env.SES_FROM_EMAIL,
-        sesRegion: env.SES_REGION,
-        outboxFile: env.OUTBOX_FILE,
-      }),
-    { connection, concurrency: 5 },
-  ).on('failed', (job, err) =>
+  new Worker<NotifyJob>(QUEUES.notify, (job) => deliver(job.data, notifyCfg), {
+    connection,
+    concurrency: 5,
+  }).on('failed', (job, err) =>
     console.error(`[notify] ${job?.data.channel} failed: ${err.message}`),
   ),
+  new Worker<ZipJobData>(
+    QUEUES.zipBuild,
+    (job) => runZipJob(db, store, job.data, env.ZIP_PART_BYTES),
+    {
+      connection,
+      concurrency: 2,
+    },
+  ).on('failed', (job, err) => console.error(`[zip] ${job?.data.exportId} failed: ${err.message}`)),
+  new Worker(
+    QUEUES.lifecycle,
+    async () => {
+      const report = await runLifecycle(db, store, async (j) => {
+        await deliver(j, notifyCfg);
+      });
+      console.log('[lifecycle]', JSON.stringify(report));
+      return report;
+    },
+    { connection, concurrency: 1 },
+  ).on('failed', (_job, err) => console.error(`[lifecycle] failed: ${err.message}`)),
 ];
+
+// Daily at 03:00 IST (21:30 UTC). A fixed scheduler id keeps one schedule.
+const lifecycleQueue = new Queue(QUEUES.lifecycle, { connection });
+void lifecycleQueue.upsertJobScheduler(
+  'daily-lifecycle',
+  { pattern: '30 21 * * *', tz: 'UTC' },
+  { name: 'daily' },
+);
 
 console.log(`${APP_NAME} worker started: ${workers.map((w) => w.name).join(', ')}`);
 
 async function shutdown() {
   await Promise.all(workers.map((w) => w.close()));
+  await lifecycleQueue.close();
   await close();
   process.exit(0);
 }

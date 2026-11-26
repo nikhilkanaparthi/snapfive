@@ -78,7 +78,7 @@ export async function createTestApp() {
     .overrideProvider(QuotaService)
     .useValue(quota)
     .compile();
-  const app: INestApplication = mod.createNestApplication();
+  const app: INestApplication = mod.createNestApplication({ rawBody: true });
   await app.init();
   const http = () => request(app.getHttpServer());
   /** Authorization header for a person (fresh sign-in unless signedInAgo set). */

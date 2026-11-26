@@ -24,6 +24,18 @@ const envSchema = z
     S3_ACCESS_KEY_ID: z.string().optional(),
     S3_SECRET_ACCESS_KEY: z.string().optional(),
     REDIS_URL: z.string().url().optional(),
+    // Razorpay (test keys locally; without keys, a dev-only payment simulator is used).
+    RAZORPAY_KEY_ID: z.string().optional(),
+    RAZORPAY_KEY_SECRET: z.string().optional(),
+    RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+    // Seller details printed on GST invoices. PLACEHOLDERS until registered.
+    SELLER_NAME: z.string().default('Snap5 Technologies Pvt Ltd'),
+    SELLER_GSTIN: z.string().optional(),
+    SELLER_STATE_CODE: z
+      .string()
+      .regex(/^\d{2}$/)
+      .default('29'),
+    SELLER_ADDRESS: z.string().default('Bengaluru, Karnataka'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production') {
