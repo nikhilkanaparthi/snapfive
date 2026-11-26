@@ -11,6 +11,14 @@ const schema = z.object({
   S3_ACCESS_KEY_ID: z.string().min(1),
   S3_SECRET_ACCESS_KEY: z.string().min(1),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(3),
+  // Notifications (all optional locally; dev falls back to the outbox file).
+  MSG91_AUTH_KEY: z.string().optional(),
+  MSG91_SMS_TEMPLATE_ID: z.string().optional(),
+  MSG91_WHATSAPP_NUMBER: z.string().optional(),
+  MSG91_WHATSAPP_TEMPLATE: z.string().optional(),
+  SES_FROM_EMAIL: z.string().email().optional(),
+  SES_REGION: z.string().optional(),
+  OUTBOX_FILE: z.string().default('../../.data/outbox.log'),
 });
 export type WorkerEnv = z.infer<typeof schema>;
 

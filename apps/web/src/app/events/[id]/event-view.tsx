@@ -10,6 +10,7 @@ import {
   Loader2,
   Lock,
   Palette,
+  UserPlus,
   Pencil,
   Plus,
   Settings2,
@@ -23,6 +24,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { RequireAuth } from '@/components/auth/require-auth';
 import { EventBackground } from '@/components/backgrounds/event-background';
 import { DecorPanel } from '@/components/decor/decor-panel';
+import { PeoplePanel } from '@/components/people/people-panel';
 import { DecorPlayer, MusicButton } from '@/components/decor/decor-player';
 import { Uploader } from '@/components/events/uploader';
 import { openLightbox } from '@/components/gallery/lightbox-pswp';
@@ -92,6 +94,7 @@ function Gallery({ ev }: { ev: EventDetail }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [settings, setSettings] = useState(false);
   const [decorOpen, setDecorOpen] = useState(false);
+  const [peopleOpen, setPeopleOpen] = useState(false);
   const [newAlbum, setNewAlbum] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -178,7 +181,7 @@ function Gallery({ ev }: { ev: EventDetail }) {
     onError: (e) => setActionError((e as Error).message),
   });
 
-  const back = isTeam ? (ev.workspaceType === 'studio' ? '/dashboard' : '/host') : '/';
+  const back = isTeam ? (ev.workspaceType === 'studio' ? '/dashboard' : '/host') : '/shared';
   const byline =
     ev.workspaceType === 'studio'
       ? `Photos by ${ev.workspaceName}`
@@ -389,6 +392,12 @@ function Gallery({ ev }: { ev: EventDetail }) {
                     <CheckSquare className="h-4 w-4" /> Select
                   </ToolButton>
                 )}
+                {p['member.invite'] && (
+                  <ToolButton dark={dark} onClick={() => setPeopleOpen(true)}>
+                    <UserPlus className="h-4 w-4" />{' '}
+                    <span className="hidden sm:inline">People</span>
+                  </ToolButton>
+                )}
                 {p['decor.manage'] && (
                   <ToolButton dark={dark} onClick={() => setDecorOpen(true)}>
                     <Palette className="h-4 w-4" /> <span className="hidden sm:inline">Theme</span>
@@ -516,6 +525,14 @@ function Gallery({ ev }: { ev: EventDetail }) {
           open={uploading}
           onClose={() => setUploading(false)}
           onUploaded={refresh}
+        />
+      )}
+      {peopleOpen && (
+        <PeoplePanel
+          eventId={ev.id}
+          eventTitle={ev.title}
+          albums={ev.albums}
+          onClose={() => setPeopleOpen(false)}
         />
       )}
       {decorOpen && (

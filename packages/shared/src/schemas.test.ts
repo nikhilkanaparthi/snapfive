@@ -29,8 +29,15 @@ describe('schemas', () => {
       }).success,
     ).toBe(true);
   });
-  it('invites cannot grant owner and must bind to one identity', () => {
+  it('invites cannot grant owner or staff and must bind to one identity', () => {
     expect(createInviteSchema.safeParse({ role: 'owner', email: 'a@b.co' }).success).toBe(false);
+    expect(createInviteSchema.safeParse({ role: 'studio_staff', email: 'a@b.co' }).success).toBe(
+      false,
+    );
+    expect(
+      createInviteSchema.safeParse({ role: 'viewer', email: 'a@b.co', channel: 'whatsapp' })
+        .success,
+    ).toBe(false);
     expect(createInviteSchema.safeParse({ role: 'viewer' }).success).toBe(false);
     expect(
       createInviteSchema.safeParse({ role: 'viewer', email: 'a@b.co', phone: '+919876543210' })

@@ -201,6 +201,8 @@ export const eventMembers = pgTable(
     role: eventRole('role').notNull(),
     albumAccess: albumAccess('album_access').notNull().default('all'),
     canDownload: boolean('can_download').notNull().default(false),
+    /** Guest group (e.g. "Bride's family"); its albums are granted to the member. */
+    groupId: uuid('group_id'),
     invitedBy: uuid('invited_by').references(() => users.id),
     createdAt: createdAt(),
     revokedAt: ts('revoked_at'),
@@ -297,6 +299,8 @@ export const invites = pgTable(
     targetPhone: text('target_phone'),
     albumIds: jsonb('album_ids').$type<string[]>(),
     canDownload: boolean('can_download').notNull().default(false),
+    groupId: uuid('group_id'),
+    channel: text('channel'),
     expiresAt: ts('expires_at').notNull(),
     usedAt: ts('used_at'),
     revokedAt: ts('revoked_at'),
@@ -409,4 +413,39 @@ export const themeMedia = pgTable(
     deletedAt: ts('deleted_at'),
   },
   (t) => [index().on(t.themeId), index().on(t.eventId)],
+);
+
+/** Guest groups: a named set of albums shared with a set of guests. */
+export const eventGroups = pgTable(
+  'event_groups',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id),
+    name: text('name').notNull(),
+    createdAt: createdAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [index().on(t.eventId)],
+);
+
+export const groupAlbums = pgTable(
+  'group_albums',
+  {
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => eventGroups.id),
+    albumId: uuid('album_id')
+      .notNull()
+      .references(() => albums.id),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.albumId] })],
 );

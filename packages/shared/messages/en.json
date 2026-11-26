@@ -88,7 +88,10 @@
     "deliver": "Deliver to client",
     "plan": "Studio plan",
     "invoice": "Tax invoice",
-    "byline": "Photos by {name}"
+    "byline": "Photos by {name}",
+    "inviteMessage": "{inviter} from {studio} invited you to see photos from “{event}” on {app}. Open your private link (works only for you, expires in 7 days): {link}",
+    "inviteSubject": "Photos from {event} — {studio}",
+    "inviteMessageAnon": "{studio} invited you to see photos from “{event}” on {app}. Open your private link (works only for you, expires in 7 days): {link}"
   },
   "personal": {
     "audienceTitle": "For your own event",
@@ -107,7 +110,10 @@
     "deliver": "Invite people",
     "plan": "Event plan",
     "invoice": "Receipt",
-    "byline": "Shared by {name}"
+    "byline": "Shared by {name}",
+    "inviteMessage": "{inviter} invited you to see photos from “{event}” on {app}. Open your private link (works only for you, expires in 7 days): {link}",
+    "inviteSubject": "Photos from {event}",
+    "inviteMessageAnon": "You’ve been invited to see photos from “{event}” on {app}. Open your private link (works only for you, expires in 7 days): {link}"
   },
   "onboarding": {
     "question": "Who's setting up {app}?",
@@ -237,5 +243,30 @@
     "accept": "Accept invite",
     "missing": "This page needs an invite link. Ask the studio owner to send it again.",
     "joined": "You’re in! Taking you to the studio…"
+  },
+  "members": {
+    "title": "People",
+    "invite": "Invite people",
+    "role": {
+      "host": "Host",
+      "viewer": "Guest"
+    },
+    "allAlbums": "All albums",
+    "someAlbums": "{n, plural, one {# album} other {# albums}}",
+    "group": "Group",
+    "noGroup": "No group",
+    "downloads": "Can download",
+    "remove": "Remove access",
+    "removeConfirm": "Remove {name}? They lose access immediately.",
+    "pending": "Pending invites",
+    "groups": "Guest groups",
+    "groupsHint": "Group guests (like “Bride’s family”) and choose which albums each group sees."
+  },
+  "joinEvent": {
+    "title": "You’re invited",
+    "body": "Sign in with the mobile number or email this invite was sent to. Only you can open it.",
+    "accept": "Open the photos",
+    "missing": "This page needs an invite link. Ask the person who invited you to send it again.",
+    "joined": "Welcome! Opening the gallery…"
   }
 }

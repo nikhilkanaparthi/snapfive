@@ -55,7 +55,10 @@ export class QueueService implements JobQueue, OnModuleDestroy {
       });
       this.queues.set(queue, q);
     }
-    await q.add(name, data, opts);
+    // Notify jobs carry an invite link (with its token): never keep them around.
+    const sensitive =
+      queue === QUEUES.notify ? { removeOnComplete: true, removeOnFail: { age: 86_400 } } : {};
+    await q.add(name, data, { ...opts, ...sensitive });
   }
 
   async onModuleDestroy() {

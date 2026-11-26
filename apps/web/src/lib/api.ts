@@ -62,10 +62,19 @@ export interface WorkspaceSummary {
   name: string;
   role: 'owner' | 'studio_staff';
 }
+export interface SharedEvent {
+  id: string;
+  title: string;
+  type: EventType;
+  role: 'host' | 'viewer';
+  by: string;
+  byType: 'studio' | 'personal';
+}
 export interface Me {
   user: { id: string; displayName: string | null; email: string | null; phone: string | null };
   provider: string;
   workspaces: WorkspaceSummary[];
+  sharedEvents: SharedEvent[];
 }
 export interface Team {
   viewerRole: 'owner' | 'studio_staff';
@@ -98,6 +107,7 @@ export function safeNext(next: string | null | undefined, fallback = '/'): strin
 export function homeFor(me: Me): string {
   if (me.workspaces.some((w) => w.type === 'studio')) return '/dashboard';
   if (me.workspaces.some((w) => w.type === 'personal')) return '/host';
+  if (me.sharedEvents.length) return '/shared';
   return '/onboarding';
 }
 
@@ -210,4 +220,33 @@ export interface ThemeView {
   music: DecorItem | null;
   canManage: boolean;
   usage: { bytes: number; freeBytes: number } | null;
+}
+
+// ---- Sprint 4: people ----
+export interface Person {
+  memberId: string;
+  userId: string;
+  role: 'host' | 'viewer';
+  albumAccess: 'all' | 'selected';
+  albumIds: string[];
+  canDownload: boolean;
+  groupId: string | null;
+  joinedAt: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  isYou: boolean;
+}
+export interface People {
+  viewerRole: EventRole;
+  assignableRoles: ('host' | 'viewer')[];
+  members: Person[];
+  invites: {
+    id: string;
+    role: 'host' | 'viewer';
+    target: string | null;
+    channel: string | null;
+    expiresAt: string;
+  }[];
+  groups: { id: string; name: string; albumIds: string[] }[];
 }

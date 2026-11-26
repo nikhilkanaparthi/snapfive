@@ -18,6 +18,8 @@ import { WorkspacesController } from './workspaces/workspaces.controller';
 import { ClientsService } from './clients/clients.service';
 import { EventsController } from './events/events.controller';
 import { DecorController } from './decor/decor.controller';
+import { MembersController } from './members/members.controller';
+import { MembersService } from './members/members.service';
 import { DecorService } from './decor/decor.service';
 import { EventsService } from './events/events.service';
 import { QueueService } from './queue/queue.service';
@@ -41,6 +43,7 @@ import { WorkspacesService } from './workspaces/workspaces.service';
     StaffController,
     EventsController,
     DecorController,
+    MembersController,
   ],
   providers: [
     FirebaseService,
@@ -51,6 +54,7 @@ import { WorkspacesService } from './workspaces/workspaces.service';
     EventsService,
     PhotosService,
     DecorService,
+    MembersService,
     QuotaService,
     StorageService,
     QueueService,

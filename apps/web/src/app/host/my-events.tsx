@@ -3,6 +3,7 @@
 import { EVENT_TYPE_CONFIG, EVENT_TYPES } from '@snap5/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Activity,
   ArrowRight,
   Eye,
   Images,
@@ -126,6 +127,12 @@ function Home({
               className="mt-5 inline-flex items-center gap-2 text-sm text-ink/60 hover:text-ink"
             >
               <Trash2 className="h-4 w-4" /> Trash
+            </Link>
+            <Link
+              href="/host/activity"
+              className="ml-5 mt-5 inline-flex items-center gap-2 text-sm text-ink/60 hover:text-ink"
+            >
+              <Activity className="h-4 w-4" /> Activity
             </Link>
             <div className="mt-6 border-t border-ink/5 pt-5">
               <p className="text-xs font-medium uppercase tracking-[0.18em] text-ink/40">

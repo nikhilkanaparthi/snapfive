@@ -1,7 +1,16 @@
 'use client';
 
 import { PLANS } from '@snap5/shared';
-import { LayoutGrid, LogOut, Settings, Shield, Trash2, UserRound, Users } from 'lucide-react';
+import {
+  Activity,
+  LayoutGrid,
+  LogOut,
+  Settings,
+  Shield,
+  Trash2,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -64,6 +73,7 @@ function Frame({ children }: { children: ReactNode }) {
     { href: '/dashboard/team', icon: Users, label: t('team') },
     { href: null, icon: Shield, label: t('plan') },
     { href: owner ? '/dashboard/trash' : null, icon: Trash2, label: 'Trash' },
+    { href: owner ? '/dashboard/activity' : null, icon: Activity, label: 'Activity' },
     { href: null, icon: Settings, label: 'Branding' },
   ];
 

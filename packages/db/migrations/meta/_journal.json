@@ -71,6 +71,27 @@
       "when": 1795705906559,
       "tag": "0009_decor_soft_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795706264454,
+      "tag": "0010_guest_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795706264959,
+      "tag": "0011_sprint4_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795706522223,
+      "tag": "0012_grants_visible_to_managers",
+      "breakpoints": true
     }
   ]
 }

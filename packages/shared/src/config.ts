@@ -43,3 +43,6 @@ export const UPLOAD_PART_BYTES = 10 * 1024 * 1024;
  * replaces this with purchased plans (storage × period).
  */
 export const TRIAL_STORAGE_BYTES = 2 * 1024 * 1024 * 1024;
+
+/** Event invite links expire after this many days. */
+export const EVENT_INVITE_TTL_DAYS = 7;

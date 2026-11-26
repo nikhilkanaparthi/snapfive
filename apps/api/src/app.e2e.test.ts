@@ -62,6 +62,7 @@ describe('authentication', () => {
       .expect(200);
     expect(res.body.user.phone).toBe(owner.phone);
     expect(res.body.workspaces).toEqual([]);
+    expect(res.body.sharedEvents).toEqual([]);
   });
 });
 

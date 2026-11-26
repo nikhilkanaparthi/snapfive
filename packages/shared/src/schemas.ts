@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EVENT_ROLES, WORKSPACE_TYPES } from './roles';
+import { WORKSPACE_TYPES } from './roles';
 import { EVENT_TYPES } from './event-types';
 import { ALLOWED_PHOTO_TYPES, MAX_PHOTO_BYTES } from './config';
 
@@ -45,18 +45,27 @@ export type CreateEventInput = z.infer<typeof createEventSchema>;
 
 export const createAlbumSchema = z.object({ name: z.string().trim().min(1).max(80) }).strict();
 
+export const INVITE_CHANNELS = ['whatsapp', 'sms', 'email', 'link'] as const;
+
+/** Event invite (host or guest), bound to exactly one phone or email. */
 export const createInviteSchema = z
   .object({
-    role: z.enum(EVENT_ROLES).exclude(['owner']),
+    role: z.enum(['host', 'viewer']),
     email: z.string().trim().toLowerCase().email().optional(),
     phone: phoneSchema.optional(),
+    channel: z.enum(INVITE_CHANNELS).optional(),
     albumIds: z.array(z.string().uuid()).max(100).optional(),
+    groupId: z.string().uuid().optional(),
     canDownload: z.boolean().default(false),
   })
   .strict()
   .refine((v) => Boolean(v.email) !== Boolean(v.phone), {
     message: 'Invite must be bound to exactly one email or phone',
-  });
+  })
+  .refine((v) => !(v.email && (v.channel === 'whatsapp' || v.channel === 'sms')), {
+    message: 'WhatsApp and SMS need a phone number',
+  })
+  .refine((v) => !(v.phone && v.channel === 'email'), { message: 'Email needs an email address' });
 export type CreateInviteInput = z.infer<typeof createInviteSchema>;
 
 export const emailSchema = z.string().trim().toLowerCase().email().max(254);
@@ -150,3 +159,20 @@ export const completeUploadSchema = z
 export type CompleteUploadInput = z.infer<typeof completeUploadSchema>;
 
 export const idListSchema = z.object({ ids: z.array(uuid).min(1).max(500) }).strict();
+
+// ---------- Sprint 4: members & groups ----------
+export const updateMemberSchema = z
+  .object({
+    role: z.enum(['host', 'viewer']).optional(),
+    albumAccess: z.enum(['all', 'selected']).optional(),
+    albumIds: z.array(uuid).max(100).optional(),
+    canDownload: z.boolean().optional(),
+    groupId: uuid.nullable().optional(),
+  })
+  .strict();
+export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
+
+export const groupSchema = z
+  .object({ name: z.string().trim().min(1).max(60), albumIds: z.array(uuid).max(100) })
+  .strict();
+export type GroupInput = z.infer<typeof groupSchema>;

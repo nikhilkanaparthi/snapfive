@@ -4,6 +4,7 @@ import { Worker, type Job } from 'bullmq';
 import { loadWorkerEnv } from './env';
 import { markDecorFailed, runDecorJob, type DecorJobData } from './jobs/decor.job';
 import { markPhotoFailed, runImageJob, type ImageJobData } from './jobs/image.job';
+import { deliver, type NotifyJob } from './notify';
 import { QUEUES } from './queues';
 import { s3Store } from './storage';
 
@@ -34,6 +35,25 @@ const workers = [
     console.error(`[decor] ${job?.data.mediaId} failed: ${err.message}`);
     if (lastAttempt(job)) void markDecorFailed(db, job!.data.mediaId);
   }),
+  // Invite messages. Job data holds the invite link (with its token) only in
+  // transit: completed jobs are removed immediately, failed ones after a day.
+  new Worker<NotifyJob>(
+    QUEUES.notify,
+    (job) =>
+      deliver(job.data, {
+        production: env.NODE_ENV === 'production',
+        msg91AuthKey: env.MSG91_AUTH_KEY,
+        msg91SmsTemplateId: env.MSG91_SMS_TEMPLATE_ID,
+        msg91WhatsappNumber: env.MSG91_WHATSAPP_NUMBER,
+        msg91WhatsappTemplate: env.MSG91_WHATSAPP_TEMPLATE,
+        sesFrom: env.SES_FROM_EMAIL,
+        sesRegion: env.SES_REGION,
+        outboxFile: env.OUTBOX_FILE,
+      }),
+    { connection, concurrency: 5 },
+  ).on('failed', (job, err) =>
+    console.error(`[notify] ${job?.data.channel} failed: ${err.message}`),
+  ),
 ];
 
 console.log(`${APP_NAME} worker started: ${workers.map((w) => w.name).join(', ')}`);
