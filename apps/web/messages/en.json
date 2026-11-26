@@ -13,12 +13,12 @@
   },
   "landing": {
     "eyebrow": "Private event photo hosting · Made for India",
-    "title": "Every moment, shared only with the people who were there.",
+    "title": "Every moment, <em>shared only</em> with the people who were there.",
     "subtitle": "{app} gives studios and families a beautiful, invite-only home for event photos — delivered over WhatsApp, protected like a bank vault, priced in rupees.",
     "trust": "No public links. No search engines. No strangers.",
-    "eventsTitle": "One platform. Every kind of celebration.",
+    "eventsTitle": "One platform. <em>Every kind</em> of celebration.",
     "eventsSubtitle": "Pick an event type and {app} pre-builds the albums, the wording and a backdrop that feels like the day itself.",
-    "featuresTitle": "Premium where it shows. Paranoid where it matters.",
+    "featuresTitle": "Premium where it shows. <em>Paranoid</em> where it matters.",
     "featuresSubtitle": "Everything your clients and guests touch feels luxurious. Everything underneath is built security-first.",
     "features": {
       "invite": {
@@ -64,10 +64,10 @@
       "Location data stripped from every shared copy",
       "Every delete, restore and invite is audit-logged"
     ],
-    "pricingTitle": "Prepaid. Predictable. No surprises.",
+    "pricingTitle": "Prepaid. <em>Predictable.</em> No surprises.",
     "pricingSubtitle": "Buy storage for a fixed period. Reminders at 30, 7 and 1 day before it ends — and a grace period after.",
     "perPeriod": "for {months} months",
-    "ctaTitle": "Your next event deserves better than a Drive link.",
+    "ctaTitle": "Your next event deserves <em>better</em> than a Drive link.",
     "ctaBody": "Set up in minutes. Your first gallery can be live before the reception ends."
   },
   "studio": {

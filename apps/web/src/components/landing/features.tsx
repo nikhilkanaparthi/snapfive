@@ -29,7 +29,7 @@ export async function Features() {
       <div className="container">
         <div className="max-w-2xl">
           <h2 className="font-display text-4xl font-medium tracking-tight text-balance sm:text-5xl">
-            {t('featuresTitle')}
+            {t.rich('featuresTitle', { em: (c) => <em>{c}</em> })}
           </h2>
           <p className="mt-4 text-lg text-ink/65">{t('featuresSubtitle')}</p>
         </div>

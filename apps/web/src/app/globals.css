@@ -10,7 +10,49 @@ html {
 }
 body {
   @apply bg-ivory text-ink antialiased;
-  font-feature-settings: 'ss01', 'cv11';
+  letter-spacing: -0.005em;
+  text-rendering: optimizeLegibility;
+  /* Accent colour for italic display words; lighter on dark surfaces. */
+  --accent-ink: #a67c34;
+}
+.text-white,
+.text-ivory {
+  --accent-ink: #e8d3a2;
+}
+
+/* Editorial display type (Cormorant Garamond) */
+.font-display {
+  letter-spacing: -0.018em;
+  font-variant-numeric: lining-nums proportional-nums;
+  font-feature-settings: 'liga', 'kern';
+}
+/* Cormorant is delicate with a small x-height: at heading/stat sizes give it
+   more weight and a touch more size so it reads as crafted, not thin.
+   (Two-class selectors win over Tailwind's single-class font-medium.) */
+.font-display.text-xl {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+.font-display.text-2xl {
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+.font-display.text-3xl {
+  font-size: 2.125rem;
+  font-weight: 600;
+}
+.font-display.text-4xl {
+  font-size: 2.625rem;
+  font-weight: 600;
+}
+.font-display.text-5xl {
+  font-weight: 600;
+}
+.font-display em {
+  font-style: italic;
+  font-weight: 500;
+  color: var(--accent-ink);
+  letter-spacing: -0.01em;
 }
 
 @layer utilities {

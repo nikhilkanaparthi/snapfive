@@ -2,15 +2,18 @@ import { APP_NAME } from '@snap5/shared';
 import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
-import { Fraunces, Inter } from 'next/font/google';
+import { Cormorant_Garamond, Manrope } from 'next/font/google';
 import { Providers } from '@/components/auth/auth-provider';
 import './globals.css';
 
-const sans = Inter({ subsets: ['latin'], variable: '--font-sans' });
-const display = Fraunces({
+// Type system: high-contrast editorial serif for display, refined geometric sans for UI.
+const sans = Manrope({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
+const display = Cormorant_Garamond({
   subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  style: ['normal', 'italic'],
   variable: '--font-display',
-  axes: ['SOFT', 'opsz'],
+  display: 'swap',
 });
 
 export const metadata: Metadata = {

@@ -60,7 +60,7 @@ export function Hero() {
             className="anim-fade-up mt-6 max-w-2xl font-display text-5xl font-medium leading-[1.04] tracking-tight text-balance sm:text-6xl lg:text-7xl"
             style={{ '--delay': '0.1s' } as React.CSSProperties}
           >
-            {t('landing.title')}
+            {t.rich('landing.title', { em: (c) => <em>{c}</em> })}
           </h1>
           <p
             className={cn(

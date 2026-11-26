@@ -29,7 +29,7 @@ export default async function HomePage() {
             <EventBackground type="festival" />
             <div className="relative mx-auto max-w-2xl">
               <h2 className="font-display text-4xl font-medium tracking-tight text-balance sm:text-5xl">
-                {t('landing.ctaTitle')}
+                {t.rich('landing.ctaTitle', { em: (c) => <em>{c}</em> })}
               </h2>
               <p className="mt-4 text-lg text-white/75">{t('landing.ctaBody')}</p>
               <Button asChild variant="gold" size="lg" className="mt-9">

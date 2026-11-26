@@ -11,7 +11,7 @@ export async function EventShowcase() {
     <section id="events" className="container scroll-mt-24 py-28">
       <div className="mx-auto max-w-2xl text-center">
         <h2 className="font-display text-4xl font-medium tracking-tight text-balance sm:text-5xl">
-          {t('eventsTitle')}
+          {t.rich('eventsTitle', { em: (c) => <em>{c}</em> })}
         </h2>
         <p className="mt-4 text-lg text-ink/65">{t('eventsSubtitle', { app: APP_NAME })}</p>
       </div>
