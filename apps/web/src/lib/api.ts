@@ -1,5 +1,6 @@
 'use client';
 
+import type { Action, EventRole, EventType } from '@snap5/shared';
 import { firebaseAuth } from './firebase';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
@@ -98,4 +99,75 @@ export function homeFor(me: Me): string {
   if (me.workspaces.some((w) => w.type === 'studio')) return '/dashboard';
   if (me.workspaces.some((w) => w.type === 'personal')) return '/host';
   return '/onboarding';
+}
+
+// ---- Sprint 2 types ----
+
+export interface Quota {
+  usedBytes: number;
+  limitBytes: number;
+}
+export interface EventSummary {
+  id: string;
+  type: EventType;
+  title: string;
+  eventDate: string | null;
+  status: 'active' | 'grace' | 'archived' | 'deleted';
+  createdAt: string;
+  clientId: string | null;
+  clientName: string | null;
+  photoCount: number;
+  albumCount: number;
+}
+export interface AlbumSummary {
+  id: string;
+  name: string;
+  sortOrder: number;
+  photoCount: number;
+}
+export interface EventDetail {
+  id: string;
+  type: EventType;
+  title: string;
+  eventDate: string | null;
+  status: EventSummary['status'];
+  hostCanUpload: boolean;
+  clientId: string | null;
+  workspaceId: string;
+  workspaceName: string;
+  workspaceType: 'studio' | 'personal';
+  role: EventRole;
+  permissions: Record<Action, boolean>;
+  albums: AlbumSummary[];
+  quota: Quota | null;
+}
+export interface PhotoItem {
+  id: string;
+  filename: string | null;
+  status: 'pending' | 'processing' | 'ready' | 'failed';
+  bytes: number;
+  width: number | null;
+  height: number | null;
+  takenAt: string | null;
+  createdAt: string;
+  thumbUrl?: string | null;
+  webUrl?: string | null;
+}
+export interface Client {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+}
+
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let v = n / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
 }

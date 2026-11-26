@@ -242,3 +242,70 @@ describe('membership integrity', () => {
     expect(await teamIds(EMAIL_USER)).toContain(EMAIL_USER);
   });
 });
+
+describe('sprint 2: trash visibility and usage', () => {
+  const EV = id(200);
+  const ALB = id(300);
+  const PH = id(400);
+  it('a trashed event hides its photos from staff but not the owner', async () => {
+    // fresh staff member for this check
+    await invite({ hash: 'h-s2', phone: '+919800000004' });
+    await accept(OTHER, 'h-s2');
+    await asUser(pg, OWNER, async (q) => {
+      await q.exec(
+        `insert into events (id, workspace_id, type, title, created_by) values ($1,$2,'wedding','E',$3)`,
+        [EV, WS, OWNER],
+      );
+      await q.exec(`insert into albums (id, event_id, workspace_id, name) values ($1,$2,$3,'A')`, [
+        ALB,
+        EV,
+        WS,
+      ]);
+      await q.exec(
+        `insert into photos (id, workspace_id, event_id, album_id, original_bytes, uploaded_by, status) values ($1,$2,$3,$4,5000,$5,'ready')`,
+        [PH, WS, EV, ALB, OWNER],
+      );
+    });
+    const photos = (u: string) =>
+      asUser(pg, u, (q) => q.rows(`select id from photos where id = $1`, [PH]));
+    expect(await photos(OTHER)).toHaveLength(1);
+    await asUser(pg, OWNER, (q) =>
+      q.exec(`update events set deleted_at = now() where id = $1`, [EV]),
+    );
+    expect(await photos(OTHER)).toEqual([]);
+    expect(
+      await asUser(pg, OTHER, (q) => q.rows(`select id from events where id = $1`, [EV])),
+    ).toEqual([]);
+    expect(await photos(OWNER)).toHaveLength(1);
+    await asUser(pg, OWNER, (q) =>
+      q.exec(`update events set deleted_at = null where id = $1`, [EV]),
+    );
+  });
+
+  it('usage is workspace-wide for members and NULL for outsiders', async () => {
+    const usage = (u: string) =>
+      asUser(pg, u, (q) => q.rows(`select app.workspace_usage_bytes($1) as b`, [WS]));
+    expect(Number((await usage(OWNER))[0]!.b)).toBe(5000);
+    expect((await usage(OTHER_OWNER))[0]!.b).toBeNull();
+  });
+
+  it("an uploader can finish their own pending upload but not someone else's", async () => {
+    const P2 = id(401);
+    await asUser(pg, OTHER, (q) =>
+      q.exec(
+        `insert into photos (id, workspace_id, event_id, album_id, original_bytes, uploaded_by) values ($1,$2,$3,$4,10,$5)`,
+        [P2, WS, EV, ALB, OTHER],
+      ),
+    );
+    expect(
+      await asUser(pg, OTHER, (q) =>
+        q.exec(`update photos set status = 'processing' where id = $1`, [P2]),
+      ),
+    ).toBe(1);
+    expect(
+      await asUser(pg, OTHER_OWNER, (q) =>
+        q.exec(`update photos set status = 'failed' where id = $1`, [P2]),
+      ),
+    ).toBe(0);
+  });
+});

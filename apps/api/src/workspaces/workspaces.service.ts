@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { auditLog, workspaceMembers, workspaces } from '@snap5/db';
 import type { CreateWorkspaceInput } from '@snap5/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull } from '@snap5/db';
 import { DbService } from '../db/db.module';
 import { PermissionService } from '../permissions/permission.service';
 

@@ -1,6 +1,6 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { can, type Action, type EventRole, type WorkspaceType } from '@snap5/shared';
-import { sql } from 'drizzle-orm';
+import { sql } from '@snap5/db';
 import { DbService } from '../db/db.module';
 
 export interface EventAccess {

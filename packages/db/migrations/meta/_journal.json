@@ -36,6 +36,20 @@
       "when": 1795702959813,
       "tag": "0004_staff_security",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795704615480,
+      "tag": "0005_photo_upload",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795704615886,
+      "tag": "0006_sprint2_security",
+      "breakpoints": true
     }
   ]
 }

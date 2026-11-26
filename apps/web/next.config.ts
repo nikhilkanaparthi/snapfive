@@ -29,6 +29,8 @@ const securityHeaders = [
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Lets a verification build run alongside `next dev` without clobbering its cache.
+  distDir: process.env.NEXT_DIST_DIR ?? '.next',
   poweredByHeader: false,
   eslint: { ignoreDuringBuilds: true }, // linted from the repo root in CI
   transpilePackages: ['@snap5/shared'],

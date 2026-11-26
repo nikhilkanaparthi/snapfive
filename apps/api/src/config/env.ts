@@ -17,6 +17,13 @@ const envSchema = z
     FIREBASE_AUTH_EMULATOR_HOST: z.string().optional(),
     FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
     SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(300).max(900).default(600),
+    // Object storage (Cloudflare R2 in prod; MinIO locally). Bucket must be private.
+    S3_ENDPOINT: z.string().url().optional(),
+    S3_REGION: z.string().default('auto'),
+    S3_BUCKET: z.string().min(3).optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    REDIS_URL: z.string().url().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production') {
@@ -27,6 +34,14 @@ const envSchema = z
           code: 'custom',
           message: 'FIREBASE_SERVICE_ACCOUNT_JSON required in production',
         });
+      for (const k of [
+        'S3_ENDPOINT',
+        'S3_BUCKET',
+        'S3_ACCESS_KEY_ID',
+        'S3_SECRET_ACCESS_KEY',
+        'REDIS_URL',
+      ] as const)
+        if (!env[k]) ctx.addIssue({ code: 'custom', message: `${k} is required in production` });
       if (env.DATABASE_URL.startsWith('pglite:'))
         ctx.addIssue({ code: 'custom', message: 'Embedded database is for local dev only' });
       if (/snap5_owner|postgres:\/\/postgres/.test(env.DATABASE_URL))

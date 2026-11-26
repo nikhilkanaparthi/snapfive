@@ -1,0 +1,596 @@
+'use client';
+
+import { EVENT_TYPE_CONFIG } from '@snap5/shared';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  Check,
+  CheckSquare,
+  ImagePlus,
+  Loader2,
+  Lock,
+  Pencil,
+  Plus,
+  Settings2,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useCallback, useMemo, useState } from 'react';
+import { RequireAuth } from '@/components/auth/require-auth';
+import { EventBackground } from '@/components/backgrounds/event-background';
+import { Uploader } from '@/components/events/uploader';
+import { PhotoTile } from '@/components/gallery/photo-tile';
+import { Logo } from '@/components/logo';
+import { Button } from '@/components/ui/button';
+import { api, ApiError, formatBytes, type EventDetail, type PhotoItem } from '@/lib/api';
+import { cn } from '@/lib/utils';
+
+export function EventView({ id }: { id: string }) {
+  return (
+    <RequireAuth>
+      <Inner id={id} />
+    </RequireAuth>
+  );
+}
+
+function Inner({ id }: { id: string }) {
+  const {
+    data: ev,
+    error,
+    isLoading,
+  } = useQuery({ queryKey: ['event', id], queryFn: () => api<EventDetail>(`/events/${id}`) });
+  if (isLoading)
+    return (
+      <Center>
+        <Loader2 className="h-6 w-6 animate-spin text-gold-dark" />
+      </Center>
+    );
+  if (error || !ev)
+    return (
+      <Center>
+        <div className="text-center">
+          <p className="font-display text-3xl">This event isn’t available</p>
+          <p className="mt-2 text-ink/60">It may have been removed, or you don’t have access.</p>
+          <Button asChild className="mt-6">
+            <Link href="/">Go home</Link>
+          </Button>
+        </div>
+      </Center>
+    );
+  return <Gallery ev={ev} />;
+}
+
+function Center({ children }: { children: React.ReactNode }) {
+  return <div className="grid min-h-screen place-items-center bg-ivory p-6">{children}</div>;
+}
+
+function Gallery({ ev }: { ev: EventDetail }) {
+  const qc = useQueryClient();
+  const router = useRouter();
+  const cfg = EVENT_TYPE_CONFIG[ev.type];
+  const dark = cfg.theme.dark;
+  const isTeam = ev.role === 'owner' || ev.role === 'studio_staff';
+  const p = ev.permissions;
+  const [albumId, setAlbumId] = useState(ev.albums[0]?.id ?? null);
+  const album = ev.albums.find((a) => a.id === albumId) ?? ev.albums[0];
+  const [uploading, setUploading] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [settings, setSettings] = useState(false);
+  const [newAlbum, setNewAlbum] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const photosQ = useInfiniteQuery({
+    queryKey: ['photos', album?.id],
+    enabled: Boolean(album),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      api<{ photos: PhotoItem[]; nextCursor: string | null }>(
+        `/albums/${album!.id}/photos${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ''}`,
+      ),
+    getNextPageParam: (last) => last.nextCursor,
+    // Keep polling while photos are still being processed.
+    refetchInterval: (q) =>
+      q.state.data?.pages.some((pg) =>
+        pg.photos.some((x) => x.status === 'processing' || x.status === 'pending'),
+      )
+        ? 4000
+        : false,
+  });
+  const photos = useMemo(
+    () => photosQ.data?.pages.flatMap((pg) => pg.photos) ?? [],
+    [photosQ.data],
+  );
+
+  const refresh = useCallback(() => {
+    void qc.invalidateQueries({ queryKey: ['photos', album?.id] });
+    void qc.invalidateQueries({ queryKey: ['event', ev.id] });
+  }, [qc, album?.id, ev.id]);
+
+  const del = useMutation({
+    mutationFn: (ids: string[]) =>
+      api(`/events/${ev.id}/photos/delete`, { method: 'POST', body: { ids } }),
+    onSuccess: () => {
+      setSelected(new Set());
+      setSelecting(false);
+      refresh();
+    },
+    onError: (e) => setActionError(e instanceof ApiError ? e.message : (e as Error).message),
+  });
+  const addAlbum = useMutation({
+    mutationFn: (name: string) =>
+      api<{ id: string }>(`/events/${ev.id}/albums`, { method: 'POST', body: { name } }),
+    onSuccess: (a) => {
+      setNewAlbum(null);
+      setAlbumId(a.id);
+      void qc.invalidateQueries({ queryKey: ['event', ev.id] });
+    },
+    onError: (e) => setActionError((e as Error).message),
+  });
+
+  const back = isTeam ? (ev.workspaceType === 'studio' ? '/dashboard' : '/host') : '/';
+  const byline =
+    ev.workspaceType === 'studio'
+      ? `Photos by ${ev.workspaceName}`
+      : `Shared by ${ev.workspaceName}`;
+  const date = ev.eventDate
+    ? new Date(ev.eventDate).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : null;
+
+  return (
+    <div className={cn('min-h-screen', dark ? 'bg-ink text-white' : 'bg-ivory text-ink')}>
+      {/* Cover */}
+      <header className="relative isolate h-[56svh] min-h-[420px] overflow-hidden">
+        <EventBackground type={ev.type} />
+        <div
+          className={cn(
+            'absolute inset-0 bg-gradient-to-b from-transparent from-60%',
+            dark ? 'to-ink' : 'to-ivory',
+          )}
+        />
+        <div className="container relative flex items-center justify-between pt-5">
+          <Link
+            href={back}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm',
+              dark ? 'glass' : 'glass-light',
+            )}
+          >
+            <ArrowLeft className="h-4 w-4" /> Back
+          </Link>
+          <Logo light={dark} />
+        </div>
+        <div className="container relative flex h-[calc(100%-4rem)] flex-col items-center justify-center text-center">
+          <p className="anim-fade-up text-xs uppercase tracking-[0.3em] opacity-70">
+            {cfg.label}
+            {date ? ` · ${date}` : ''}
+          </p>
+          <h1 className="anim-fade-up mt-4 font-display text-5xl font-medium tracking-tight sm:text-7xl">
+            {ev.title}
+          </h1>
+          <p className="anim-fade-up mt-3 text-sm opacity-75">{byline}</p>
+          <span
+            className={cn(
+              'anim-fade-up mt-5 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs',
+              dark ? 'glass' : 'glass-light',
+            )}
+          >
+            <Lock className="h-3.5 w-3.5" /> Private event
+            {ev.status !== 'active' && (
+              <span className="ml-1 rounded-full bg-amber-400/90 px-2 py-0.5 text-[10px] font-semibold uppercase text-ink">
+                Read-only
+              </span>
+            )}
+          </span>
+        </div>
+      </header>
+
+      {/* Toolbar */}
+      <div
+        className={cn(
+          'sticky top-0 z-30 border-b backdrop-blur-xl',
+          dark ? 'border-white/10 bg-ink/80' : 'border-ink/5 bg-ivory/85',
+        )}
+      >
+        <div className="container flex flex-wrap items-center justify-between gap-3 py-3">
+          <nav className="flex items-center gap-1 overflow-x-auto">
+            {ev.albums.map((a) => (
+              <button
+                key={a.id}
+                onClick={() => {
+                  setAlbumId(a.id);
+                  setSelected(new Set());
+                }}
+                className={cn(
+                  'whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition',
+                  a.id === album?.id
+                    ? dark
+                      ? 'bg-white text-ink'
+                      : 'bg-ink text-ivory'
+                    : 'opacity-60 hover:opacity-100',
+                )}
+              >
+                {a.name} <span className="opacity-50">{a.photoCount}</span>
+              </button>
+            ))}
+            {isTeam &&
+              (newAlbum === null ? (
+                <button
+                  onClick={() => setNewAlbum('')}
+                  className="grid h-8 w-8 place-items-center rounded-full opacity-60 hover:opacity-100"
+                  aria-label="Add album"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              ) : (
+                <form
+                  className="flex items-center gap-1"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (newAlbum.trim()) addAlbum.mutate(newAlbum.trim());
+                  }}
+                >
+                  <input
+                    autoFocus
+                    value={newAlbum}
+                    onChange={(e) => setNewAlbum(e.target.value)}
+                    placeholder="Album name"
+                    maxLength={80}
+                    className={cn(
+                      'h-8 w-36 rounded-full px-3 text-sm outline-none',
+                      dark ? 'bg-white/10' : 'bg-ink/5',
+                    )}
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Create album"
+                    className="grid h-8 w-8 place-items-center rounded-full hover:bg-black/10"
+                  >
+                    <Check className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewAlbum(null)}
+                    aria-label="Cancel"
+                    className="grid h-8 w-8 place-items-center rounded-full hover:bg-black/10"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </form>
+              ))}
+          </nav>
+          <div className="flex items-center gap-2">
+            {selecting ? (
+              <>
+                <span className="text-sm opacity-70">{selected.size} selected</span>
+                <ToolButton
+                  dark={dark}
+                  onClick={() => {
+                    setSelecting(false);
+                    setSelected(new Set());
+                  }}
+                >
+                  Cancel
+                </ToolButton>
+                <ToolButton
+                  dark={dark}
+                  danger
+                  disabled={!selected.size || del.isPending}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Move ${selected.size} photo(s) to trash? You can restore them for 30 days.`,
+                      )
+                    )
+                      del.mutate([...selected]);
+                  }}
+                >
+                  {del.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}{' '}
+                  Delete
+                </ToolButton>
+              </>
+            ) : (
+              <>
+                {p['photo.upload'] && album && ev.status === 'active' && (
+                  <Button variant="gold" size="sm" onClick={() => setUploading(true)}>
+                    <Upload className="h-4 w-4" /> Upload
+                  </Button>
+                )}
+                {p['content.delete'] && photos.length > 0 && (
+                  <ToolButton dark={dark} onClick={() => setSelecting(true)}>
+                    <CheckSquare className="h-4 w-4" /> Select
+                  </ToolButton>
+                )}
+                {isTeam && (
+                  <ToolButton
+                    dark={dark}
+                    onClick={() => setSettings(true)}
+                    aria-label="Event settings"
+                  >
+                    <Settings2 className="h-4 w-4" />
+                  </ToolButton>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {actionError && (
+        <div className="container pt-4">
+          <p className="rounded-xl bg-rose-500/10 px-4 py-2 text-sm text-rose-600">{actionError}</p>
+        </div>
+      )}
+
+      {/* Grid */}
+      <main className="container py-8 pb-24">
+        {photosQ.isLoading ? (
+          <Loader2 className="mx-auto h-6 w-6 animate-spin opacity-60" />
+        ) : photos.length === 0 ? (
+          <div
+            className={cn(
+              'mx-auto max-w-md rounded-3xl border border-dashed p-10 text-center',
+              dark ? 'border-white/20' : 'border-ink/15',
+            )}
+          >
+            <ImagePlus className="mx-auto h-8 w-8 opacity-50" />
+            <p className="mt-4 font-display text-2xl">No photos in “{album?.name}” yet</p>
+            {p['photo.upload'] ? (
+              <Button variant="gold" className="mt-6" onClick={() => setUploading(true)}>
+                <Upload className="h-4 w-4" /> Upload photos
+              </Button>
+            ) : (
+              <p className="mt-2 text-sm opacity-60">Photos will appear here once they’re added.</p>
+            )}
+          </div>
+        ) : (
+          <div className="columns-2 gap-3 sm:columns-3 lg:columns-4">
+            {photos.map((ph, i) => {
+              const isSel = selected.has(ph.id);
+              return (
+                <button
+                  key={ph.id}
+                  onClick={() => {
+                    if (!selecting) return;
+                    const next = new Set(selected);
+                    if (isSel) next.delete(ph.id);
+                    else next.add(ph.id);
+                    setSelected(next);
+                  }}
+                  className={cn(
+                    'group relative mb-3 block w-full overflow-hidden rounded-2xl text-left',
+                    isSel && 'ring-4 ring-gold',
+                  )}
+                >
+                  {ph.thumbUrl ? (
+                    <img
+                      src={ph.thumbUrl}
+                      alt={ph.filename ?? ''}
+                      loading="lazy"
+                      className="w-full"
+                    />
+                  ) : (
+                    <PhotoTile
+                      theme={cfg.theme}
+                      seed={i + 1}
+                      ratio={ph.width && ph.height ? `${ph.width} / ${ph.height}` : '4 / 3'}
+                    />
+                  )}
+                  {ph.status !== 'ready' && (
+                    <span className="absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-black/55 px-3 py-2 text-xs text-white backdrop-blur">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span className="truncate">{ph.filename}</span>
+                      <span className="ml-auto opacity-70">Processing</span>
+                    </span>
+                  )}
+                  {selecting && (
+                    <span
+                      className={cn(
+                        'absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full border-2 border-white',
+                        isSel ? 'bg-gold' : 'bg-black/30',
+                      )}
+                    >
+                      {isSel && <Check className="h-3.5 w-3.5 text-ink" />}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {photosQ.hasNextPage && (
+          <div className="mt-6 text-center">
+            <Button
+              variant={dark ? 'glass' : 'outline'}
+              onClick={() => void photosQ.fetchNextPage()}
+              disabled={photosQ.isFetchingNextPage}
+            >
+              Load more
+            </Button>
+          </div>
+        )}
+      </main>
+
+      {album && p['photo.upload'] && (
+        <Uploader
+          eventId={ev.id}
+          albumId={album.id}
+          albumName={album.name}
+          open={uploading}
+          onClose={() => setUploading(false)}
+          onUploaded={refresh}
+        />
+      )}
+      {settings && (
+        <SettingsDrawer
+          ev={ev}
+          onClose={() => setSettings(false)}
+          onDeleted={() => router.replace(back)}
+        />
+      )}
+    </div>
+  );
+}
+
+function ToolButton({
+  dark,
+  danger,
+  className,
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { dark: boolean; danger?: boolean }) {
+  return (
+    <button
+      {...rest}
+      className={cn(
+        'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition disabled:cursor-not-allowed disabled:opacity-40',
+        dark ? 'bg-white/10 hover:bg-white/20' : 'bg-ink/5 hover:bg-ink/10',
+        danger && 'text-rose-500',
+        className,
+      )}
+    />
+  );
+}
+
+function SettingsDrawer({
+  ev,
+  onClose,
+  onDeleted,
+}: {
+  ev: EventDetail;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const qc = useQueryClient();
+  const [title, setTitle] = useState(ev.title);
+  const [date, setDate] = useState(ev.eventDate ?? '');
+  const [hostUpload, setHostUpload] = useState(ev.hostCanUpload);
+  const [err, setErr] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: () =>
+      api(`/events/${ev.id}`, {
+        method: 'PATCH',
+        body: { title: title.trim(), eventDate: date || null, hostCanUpload: hostUpload },
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['event', ev.id] });
+      onClose();
+    },
+    onError: (e) => setErr((e as Error).message),
+  });
+  const remove = useMutation({
+    mutationFn: () => api(`/events/${ev.id}`, { method: 'DELETE' }),
+    onSuccess: onDeleted,
+    onError: (e) => setErr((e as Error).message),
+  });
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-ink/40 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <aside
+        className="h-full w-full max-w-md overflow-y-auto bg-ivory p-7 text-ink shadow-lift [animation:fade-up_.25s_ease-out]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-3xl">Event settings</h2>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="grid h-9 w-9 place-items-center rounded-full hover:bg-ink/5"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <form
+          className="mt-8 space-y-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate();
+          }}
+        >
+          <label className="block">
+            <span className="text-sm font-medium">Event name</span>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={120}
+              className="mt-2 h-12 w-full rounded-2xl border border-ink/10 bg-white px-4 outline-none focus:border-gold focus:ring-4 focus:ring-gold/15"
+            />
+          </label>
+          <label className="block">
+            <span className="text-sm font-medium">Date</span>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="mt-2 h-12 w-full rounded-2xl border border-ink/10 bg-white px-4 outline-none focus:border-gold focus:ring-4 focus:ring-gold/15"
+            />
+          </label>
+          {ev.workspaceType === 'studio' && (
+            <label className="flex items-start gap-3 rounded-2xl border border-ink/10 bg-white p-4">
+              <input
+                type="checkbox"
+                checked={hostUpload}
+                onChange={(e) => setHostUpload(e.target.checked)}
+                className="mt-1 h-4 w-4 accent-[#c9a45c]"
+              />
+              <span>
+                <span className="block text-sm font-medium">Let the client upload photos</span>
+                <span className="block text-sm text-ink/60">
+                  Hosts can add their own photos to this event.
+                </span>
+              </span>
+            </label>
+          )}
+          <Button type="submit" className="w-full" disabled={save.isPending}>
+            {save.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <>
+                <Pencil className="h-4 w-4" /> Save changes
+              </>
+            )}
+          </Button>
+        </form>
+        {ev.permissions['content.delete'] && (
+          <div className="mt-10 rounded-2xl border border-rose-200 bg-rose-50 p-5">
+            <p className="font-medium text-rose-900">Delete event</p>
+            <p className="mt-1 text-sm text-rose-900/70">
+              Moves the event and all its photos to trash. You can restore it for 30 days.
+            </p>
+            <Button
+              variant="outline"
+              className="mt-4 border-rose-300 text-rose-700 hover:bg-rose-100"
+              disabled={remove.isPending}
+              onClick={() => {
+                if (
+                  window.confirm(`Delete “${ev.title}”? You can restore it from Trash for 30 days.`)
+                )
+                  remove.mutate();
+              }}
+            >
+              <Trash2 className="h-4 w-4" /> Move to trash
+            </Button>
+          </div>
+        )}
+        {ev.quota && (
+          <p className="mt-8 text-xs text-ink/50">
+            Storage: {formatBytes(ev.quota.usedBytes)} of {formatBytes(ev.quota.limitBytes)} used
+          </p>
+        )}
+        {err && <p className="mt-4 text-sm text-rose-600">{err}</p>}
+      </aside>
+    </div>
+  );
+}

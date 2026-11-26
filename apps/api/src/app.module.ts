@@ -15,6 +15,13 @@ import { ActionGuard } from './permissions/require-action';
 import { StaffController } from './staff/staff.controller';
 import { StaffService } from './staff/staff.service';
 import { WorkspacesController } from './workspaces/workspaces.controller';
+import { ClientsService } from './clients/clients.service';
+import { EventsController } from './events/events.controller';
+import { EventsService } from './events/events.service';
+import { QueueService } from './queue/queue.service';
+import { QuotaService } from './quota/quota.service';
+import { StorageService } from './storage/storage.service';
+import { PhotosService } from './uploads/photos.service';
 import { WorkspacesService } from './workspaces/workspaces.service';
 
 @Module({
@@ -25,12 +32,24 @@ import { WorkspacesService } from './workspaces/workspaces.service';
     // In-memory per instance for now; moves to Redis storage when we scale out.
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
   ],
-  controllers: [HealthController, MeController, WorkspacesController, StaffController],
+  controllers: [
+    HealthController,
+    MeController,
+    WorkspacesController,
+    StaffController,
+    EventsController,
+  ],
   providers: [
     FirebaseService,
     UsersService,
     WorkspacesService,
     StaffService,
+    ClientsService,
+    EventsService,
+    PhotosService,
+    QuotaService,
+    StorageService,
+    QueueService,
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     // Order matters: rate-limit, authenticate, step-up, then authorize.
     { provide: APP_GUARD, useClass: ThrottlerGuard },

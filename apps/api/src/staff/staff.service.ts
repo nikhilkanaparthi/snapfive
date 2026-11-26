@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { auditLog, workspaceInvites, workspaceMembers } from '@snap5/db';
 import { STAFF_INVITE_TTL_DAYS, type CreateStaffInviteInput } from '@snap5/shared';
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, sql } from '@snap5/db';
 import { createHash, randomBytes } from 'node:crypto';
 import { ENV, type Env } from '../config/env';
 import { DbService } from '../db/db.module';

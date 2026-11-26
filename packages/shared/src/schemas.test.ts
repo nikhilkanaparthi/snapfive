@@ -59,3 +59,24 @@ describe('staff invite schemas', () => {
     expect(acceptInviteSchema.safeParse({ token: 'a'.repeat(43) }).success).toBe(true);
   });
 });
+
+describe('upload schemas', () => {
+  it('rejects oversize files, unknown types and path tricks in names', async () => {
+    const { createUploadSchema } = await import('./schemas');
+    const base = {
+      albumId: '00000000-0000-4000-8000-000000000001',
+      size: 1000,
+      contentType: 'image/jpeg',
+    };
+    expect(
+      createUploadSchema.safeParse({ ...base, filename: 'a.jpg', size: 101 * 1024 * 1024 }).success,
+    ).toBe(false);
+    expect(
+      createUploadSchema.safeParse({ ...base, filename: 'a.svg', contentType: 'image/svg+xml' })
+        .success,
+    ).toBe(false);
+    expect(
+      createUploadSchema.parse({ ...base, filename: '../../etc/pass\u0000wd.jpg' }).filename,
+    ).toBe('passwd.jpg');
+  });
+});

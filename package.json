@@ -17,7 +17,10 @@
     "db:migrate": "pnpm --filter @snap5/db migrate",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
-    "emulators": "firebase emulators:start --only auth --project demo-snap5"
+    "emulators": "firebase emulators:start --only auth --project demo-snap5",
+    "redis": "mkdir -p .data/redis && redis-server --port 6379 --dir .data/redis --save '' --appendonly no",
+    "storage": "mkdir -p .data/minio && MINIO_ROOT_USER=minioadmin MINIO_ROOT_PASSWORD=minioadmin minio server .data/minio --address :9000 --console-address :9001",
+    "storage:setup": "pnpm --filter @snap5/api storage:setup"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

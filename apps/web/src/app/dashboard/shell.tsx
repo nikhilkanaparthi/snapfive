@@ -57,12 +57,13 @@ function Frame({ children }: { children: ReactNode }) {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
+  const owner = workspace.role === 'owner';
   const nav = [
     { href: '/dashboard', icon: LayoutGrid, label: 'Events' },
-    { href: null, icon: UserRound, label: t('clients') },
+    { href: '/dashboard/clients', icon: UserRound, label: t('clients') },
     { href: '/dashboard/team', icon: Users, label: t('team') },
     { href: null, icon: Shield, label: t('plan') },
-    { href: null, icon: Trash2, label: 'Trash' },
+    { href: owner ? '/dashboard/trash' : null, icon: Trash2, label: 'Trash' },
     { href: null, icon: Settings, label: 'Branding' },
   ];
 

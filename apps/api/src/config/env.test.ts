@@ -12,7 +12,16 @@ describe('loadEnv', () => {
   it('rejects signed URL TTL outside 5–15 min', () =>
     expect(() => loadEnv({ ...base, SIGNED_URL_TTL_SECONDS: '3600' })).toThrow());
   it('production refuses emulator, missing creds, and owner DB role', () => {
-    const prod = { ...base, NODE_ENV: 'production', FIREBASE_SERVICE_ACCOUNT_JSON: '{}' };
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      FIREBASE_SERVICE_ACCOUNT_JSON: '{}',
+      S3_ENDPOINT: 'https://acc.r2.cloudflarestorage.com',
+      S3_BUCKET: 'snap5-prod',
+      S3_ACCESS_KEY_ID: 'k',
+      S3_SECRET_ACCESS_KEY: 's',
+      REDIS_URL: 'redis://redis:6379',
+    };
     expect(() => loadEnv(prod)).not.toThrow();
     expect(() => loadEnv({ ...prod, FIREBASE_AUTH_EMULATOR_HOST: 'x:1' })).toThrow(/emulator/);
     expect(() => loadEnv({ ...prod, FIREBASE_SERVICE_ACCOUNT_JSON: undefined })).toThrow();

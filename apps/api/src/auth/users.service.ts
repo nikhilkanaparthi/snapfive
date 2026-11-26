@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
+import { sql } from '@snap5/db';
 import { DbService } from '../db/db.module';
 
 export interface VerifiedIdentity {

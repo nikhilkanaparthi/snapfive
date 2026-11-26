@@ -8,7 +8,7 @@ import {
   type AppDb,
   type Tx,
 } from '@snap5/db';
-import type { SQL } from 'drizzle-orm';
+import type { SQL } from '@snap5/db';
 import { ENV, type Env } from '../config/env';
 
 export interface DbHandle {

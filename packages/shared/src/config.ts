@@ -21,3 +21,25 @@ export const STEP_UP_MAX_AGE_SECONDS = 300;
 
 /** Staff invite links expire after this many days. */
 export const STAFF_INVITE_TTL_DAYS = 7;
+
+/** Largest single photo we accept (originals from pro cameras; RAW is out of scope). */
+export const MAX_PHOTO_BYTES = 100 * 1024 * 1024;
+
+/** Accepted upload types; the worker re-checks real type via magic bytes. */
+export const ALLOWED_PHOTO_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/heic',
+  'image/heif',
+  'image/webp',
+] as const;
+
+/** Multipart upload part size (S3 minimum is 5 MiB except the last part). */
+export const UPLOAD_PART_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Storage a workspace gets before buying a plan.
+ * PLACEHOLDER — confirm the free/trial allowance with the business. Sprint 5
+ * replaces this with purchased plans (storage × period).
+ */
+export const TRIAL_STORAGE_BYTES = 2 * 1024 * 1024 * 1024;

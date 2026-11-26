@@ -14,3 +14,4 @@ next-env.d.ts
 .data
 firebase-debug.log
 ui-debug.log
+.next-build

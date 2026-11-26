@@ -245,6 +245,11 @@ export const photos = pgTable(
       .references(() => albums.id),
     /** Random UUID used in the R2 key; never derived from user input. */
     objectKey: uuid('object_key').notNull().unique().defaultRandom(),
+    /** Original filename, sanitised; for display and downloads only (never used in keys). */
+    filename: text('filename'),
+    /** S3 multipart upload id while status = 'pending'. */
+    uploadId: text('upload_id'),
+    takenAt: ts('taken_at'),
     originalBytes: bigint('original_bytes', { mode: 'number' }).notNull(),
     mimeType: text('mime_type'),
     width: integer('width'),

@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { users } from '@snap5/db';
-import { eq } from 'drizzle-orm';
+import { eq } from '@snap5/db';
 import { CurrentSession, type Session } from '../auth/session';
 import { DbService } from '../db/db.module';
 import { WorkspacesService } from '../workspaces/workspaces.service';
