@@ -15,3 +15,9 @@ export const GRACE_PERIOD_DAYS = { min: 15, max: 30 } as const;
 
 /** ZIP download links live this long, tied to the requesting user. */
 export const ZIP_LINK_TTL_HOURS = { min: 24, max: 72 } as const;
+
+/** Step-up: risky actions need a sign-in no older than this (CLAUDE.md rule 7). */
+export const STEP_UP_MAX_AGE_SECONDS = 300;
+
+/** Staff invite links expire after this many days. */
+export const STAFF_INVITE_TTL_DAYS = 7;

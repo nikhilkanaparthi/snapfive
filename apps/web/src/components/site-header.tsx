@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Logo } from './logo';
-import { Button } from './ui/button';
+import { HeaderAuth } from './header-auth';
 
 export async function SiteHeader() {
   const t = await getTranslations('common');
@@ -25,12 +25,7 @@ export async function SiteHeader() {
             ))}
           </nav>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="sm" className="hidden sm:inline-flex">
-              {t('signIn')}
-            </Button>
-            <Button asChild size="sm">
-              <Link href="/onboarding">{t('getStarted')}</Link>
-            </Button>
+            <HeaderAuth signIn={t('signIn')} getStarted={t('getStarted')} />
           </div>
         </div>
       </div>

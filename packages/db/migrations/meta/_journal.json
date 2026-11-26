@@ -22,6 +22,20 @@
       "when": 1795455244837,
       "tag": "0002_resolve_user",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795702937979,
+      "tag": "0003_workspace_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795702959813,
+      "tag": "0004_staff_security",
+      "breakpoints": true
     }
   ]
 }

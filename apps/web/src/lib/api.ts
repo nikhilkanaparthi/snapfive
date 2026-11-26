@@ -1,0 +1,101 @@
+'use client';
+
+import { firebaseAuth } from './firebase';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: { message?: string | string[]; code?: string; provider?: string } | null,
+  ) {
+    const m = body?.message;
+    super(Array.isArray(m) ? m.join(', ') : (m ?? `Request failed (${status})`));
+  }
+}
+
+/** Set by AuthProvider: shows the "verify it's you" dialog and resolves once re-verified. */
+type StepUpHandler = (provider?: string) => Promise<void>;
+let stepUpHandler: StepUpHandler | null = null;
+export function setStepUpHandler(h: StepUpHandler | null) {
+  stepUpHandler = h;
+}
+
+/**
+ * Calls the API with the current Firebase ID token. If the API asks for a
+ * recent sign-in (step-up), prompts the user to re-verify, then retries once.
+ * Tokens are never stored by us — Firebase keeps and refreshes them.
+ */
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+  allowStepUp = true,
+): Promise<T> {
+  const user = firebaseAuth().currentUser;
+  if (!user) throw new ApiError(401, { message: 'Please sign in' });
+  const res = await fetch(`${API_URL}${path}`, {
+    method: init.method ?? 'GET',
+    headers: {
+      Authorization: `Bearer ${await user.getIdToken()}`,
+      ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    credentials: 'omit',
+    cache: 'no-store',
+  });
+  if (res.status === 204) return undefined as T;
+  const body = await res.json().catch(() => null);
+  if (res.status === 401 && body?.code === 'recent_auth_required' && allowStepUp && stepUpHandler) {
+    await stepUpHandler(body.provider);
+    await user.getIdToken(true);
+    return api<T>(path, init, false);
+  }
+  if (!res.ok) throw new ApiError(res.status, body);
+  return body as T;
+}
+
+// ---- API types ----
+export interface WorkspaceSummary {
+  id: string;
+  type: 'studio' | 'personal';
+  name: string;
+  role: 'owner' | 'studio_staff';
+}
+export interface Me {
+  user: { id: string; displayName: string | null; email: string | null; phone: string | null };
+  provider: string;
+  workspaces: WorkspaceSummary[];
+}
+export interface Team {
+  viewerRole: 'owner' | 'studio_staff';
+  members: {
+    userId: string;
+    role: 'owner' | 'studio_staff';
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+    joinedAt: string;
+    isYou: boolean;
+  }[];
+  invites: { id: string; target: string; expiresAt: string; createdAt: string }[];
+}
+export interface CreatedInvite {
+  id: string;
+  target: string;
+  expiresAt: string;
+  link: string;
+}
+
+/** Only allow same-site relative redirects (prevents open redirects via ?next=). */
+export function safeNext(next: string | null | undefined, fallback = '/'): string {
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\'))
+    return fallback;
+  return next;
+}
+
+/** Where a signed-in user belongs. */
+export function homeFor(me: Me): string {
+  if (me.workspaces.some((w) => w.type === 'studio')) return '/dashboard';
+  if (me.workspaces.some((w) => w.type === 'personal')) return '/host';
+  return '/onboarding';
+}

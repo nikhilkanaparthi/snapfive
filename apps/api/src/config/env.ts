@@ -6,7 +6,13 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     API_PORT: z.coerce.number().int().default(4000),
     WEB_ORIGIN: z.string().url(),
-    DATABASE_URL: z.string().url(),
+    /** postgres://… in prod; `pglite:<dir>` or `pglite:memory` for local dev/tests only. */
+    DATABASE_URL: z
+      .string()
+      .refine(
+        (v) => /^postgres(ql)?:\/\/.+/.test(v) || /^pglite:.+/.test(v),
+        'Invalid DATABASE_URL',
+      ),
     FIREBASE_PROJECT_ID: z.string().min(1),
     FIREBASE_AUTH_EMULATOR_HOST: z.string().optional(),
     FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
@@ -21,6 +27,8 @@ const envSchema = z
           code: 'custom',
           message: 'FIREBASE_SERVICE_ACCOUNT_JSON required in production',
         });
+      if (env.DATABASE_URL.startsWith('pglite:'))
+        ctx.addIssue({ code: 'custom', message: 'Embedded database is for local dev only' });
       if (/snap5_owner|postgres:\/\/postgres/.test(env.DATABASE_URL))
         ctx.addIssue({ code: 'custom', message: 'API must connect as the RLS-enforced app role' });
     }

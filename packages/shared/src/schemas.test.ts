@@ -41,3 +41,21 @@ describe('schemas', () => {
     );
   });
 });
+
+describe('staff invite schemas', () => {
+  it('binds to exactly one identity and normalises email', async () => {
+    const { createStaffInviteSchema } = await import('./schemas');
+    expect(createStaffInviteSchema.safeParse({}).success).toBe(false);
+    expect(
+      createStaffInviteSchema.safeParse({ email: 'a@b.in', phone: '+919876543210' }).success,
+    ).toBe(false);
+    expect(createStaffInviteSchema.parse({ email: ' Editor@Lumen.IN ' })).toEqual({
+      email: 'editor@lumen.in',
+    });
+  });
+  it('accept token must be a 32-byte base64url value', async () => {
+    const { acceptInviteSchema } = await import('./schemas');
+    expect(acceptInviteSchema.safeParse({ token: 'short' }).success).toBe(false);
+    expect(acceptInviteSchema.safeParse({ token: 'a'.repeat(43) }).success).toBe(true);
+  });
+});

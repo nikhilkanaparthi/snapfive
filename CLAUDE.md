@@ -70,6 +70,10 @@ Priorities, in order: **1. Security/privacy 2. Profitability 3. Speed for a smal
    Invites are single-use, expiring, hashed, and bound to the invited phone/email.
 7. No mandatory MFA / authenticator app for anyone (product decision). Owners and staff
    may opt in later. Hosts and guests sign in with Google or phone OTP only.
+   **Step-up re-verification** instead: risky actions (whole-event/album original ZIP
+   download, delete, ownership transfer, adding studio staff) require a sign-in within the
+   last 5 minutes, checked server-side from the ID token's `auth_time`
+   (`@RequireRecentAuth()`). No new-device alerts (product decision).
 8. Strip GPS/EXIF from web-size copies. Validate real file type (magic bytes).
    Videos too: drop all metadata (`-map_metadata -1`); duration/size checked with ffprobe.
    FFmpeg/ffprobe run sandboxed: local file input only (`-protocol_whitelist file`),

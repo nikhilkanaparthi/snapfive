@@ -57,3 +57,18 @@ export const createInviteSchema = z
     message: 'Invite must be bound to exactly one email or phone',
   });
 export type CreateInviteInput = z.infer<typeof createInviteSchema>;
+
+export const emailSchema = z.string().trim().toLowerCase().email().max(254);
+
+/** Owner invites a studio team member, bound to exactly one email or phone. */
+export const createStaffInviteSchema = z
+  .object({ email: emailSchema.optional(), phone: phoneSchema.optional() })
+  .strict()
+  .refine((v) => Boolean(v.email) !== Boolean(v.phone), {
+    message: 'Invite must be bound to exactly one email or phone',
+  });
+export type CreateStaffInviteInput = z.infer<typeof createStaffInviteSchema>;
+
+export const acceptInviteSchema = z
+  .object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'Invalid invite token') })
+  .strict();

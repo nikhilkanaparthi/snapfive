@@ -6,13 +6,15 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { sql } from 'drizzle-orm';
-import { DbService } from '../db/db.module';
 import { FirebaseService, type TokenVerifier } from './firebase.service';
 import { IS_PUBLIC, type Session } from './session';
+import { UsersService, type VerifiedIdentity } from './users.service';
+
+/** CLAUDE.md rule 6: Google + phone OTP only, enforced server-side too. */
+export const ALLOWED_PROVIDERS = new Set(['google.com', 'phone']);
 
 export interface UserResolver {
-  resolve(t: { uid: string; email?: string; phone?: string; name?: string }): Promise<string>;
+  resolve(t: VerifiedIdentity): Promise<string>;
 }
 
 /**
@@ -24,7 +26,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     @Inject(FirebaseService) private readonly verifier: TokenVerifier,
-    @Inject(DbService) private readonly users: UserResolver | DbService,
+    @Inject(UsersService) private readonly users: UserResolver,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -42,31 +44,28 @@ export class AuthGuard implements CanActivate {
 
     let token;
     try {
-      token = await this.verifier.verify(match[1]);
+      token = await this.verifier.verify(match[1]!);
     } catch {
       throw new UnauthorizedException(); // never echo verification details
     }
 
-    const userId = await this.resolveUser({
+    if (!ALLOWED_PROVIDERS.has(token.firebase?.sign_in_provider ?? ''))
+      throw new UnauthorizedException();
+
+    const userId = await this.users.resolve({
       uid: token.uid,
-      email: token.email,
+      // Only trust an email the provider has verified: invites bind to it.
+      email: token.email_verified ? token.email : undefined,
       phone: token.phone_number,
-      name: token.name as string | undefined,
+      name: typeof token.name === 'string' ? token.name.slice(0, 120) : undefined,
     });
     const session: Session = {
       userId,
       firebaseUid: token.uid,
-      mfa: Boolean(token.firebase?.sign_in_second_factor),
+      authTime: token.auth_time,
+      provider: token.firebase.sign_in_provider,
     };
     req.session = session;
     return true;
-  }
-
-  private async resolveUser(t: { uid: string; email?: string; phone?: string; name?: string }) {
-    if ('resolve' in this.users) return this.users.resolve(t);
-    const rows = await this.users.db.execute<{ id: string }>(
-      sql`select app.resolve_user(${t.uid}, ${t.email ?? null}, ${t.phone ?? null}, ${t.name ?? null}) as id`,
-    );
-    return rows[0]!.id;
   }
 }

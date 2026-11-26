@@ -3,6 +3,17 @@ import createNextIntlPlugin from 'next-intl/plugin';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
+// One .env at the repo root for every app (local dev). In deployments the
+// variables come from the platform's environment instead.
+try {
+  process.loadEnvFile('../../.env');
+} catch {
+  /* no root .env — fine in CI/production */
+}
+const publicEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([k]) => k.startsWith('NEXT_PUBLIC_')),
+) as Record<string, string>;
+
 const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -21,6 +32,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   eslint: { ignoreDuringBuilds: true }, // linted from the repo root in CI
   transpilePackages: ['@snap5/shared'],
+  env: publicEnv,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

@@ -11,3 +11,6 @@ coverage
 next-env.d.ts
 *.tsbuildinfo
 .vscode/
+.data
+firebase-debug.log
+ui-debug.log

@@ -16,7 +16,16 @@ const ctxFor = (headers: Record<string, string | undefined>, isPublic = false) =
 };
 const TOKEN = 'a'.repeat(40);
 const goodVerifier = {
-  verify: vi.fn(async () => ({ uid: 'fb-1', email: 'a@b.co', firebase: {} }) as never),
+  verify: vi.fn(
+    async () =>
+      ({
+        uid: 'fb-1',
+        email: 'a@b.co',
+        email_verified: true,
+        auth_time: 1_800_000_000,
+        firebase: { sign_in_provider: 'google.com' },
+      }) as never,
+  ),
 };
 const resolver = { resolve: vi.fn(async () => '00000000-0000-4000-8000-000000000001') };
 
@@ -53,8 +62,44 @@ describe('AuthGuard', () => {
     expect(req.session).toEqual({
       userId: '00000000-0000-4000-8000-000000000001',
       firebaseUid: 'fb-1',
-      mfa: false,
+      authTime: 1_800_000_000,
+      provider: 'google.com',
     });
+    expect(resolver.resolve).toHaveBeenCalledWith(
+      expect.objectContaining({ uid: 'fb-1', email: 'a@b.co' }),
+    );
+  });
+
+  it('rejects sign-in methods other than Google and phone', async () => {
+    const { reflector, ctx } = ctxFor({ authorization: `Bearer ${TOKEN}` });
+    const pw = {
+      verify: vi.fn(
+        async () =>
+          ({ uid: 'fb-3', auth_time: 1, firebase: { sign_in_provider: 'password' } }) as never,
+      ),
+    };
+    await expect(new AuthGuard(reflector, pw, resolver).canActivate(ctx)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
+
+  it('drops unverified emails before they can bind to invites', async () => {
+    const { reflector, ctx } = ctxFor({ authorization: `Bearer ${TOKEN}` });
+    const unverified = {
+      verify: vi.fn(
+        async () =>
+          ({
+            uid: 'fb-2',
+            email: 'x@y.in',
+            email_verified: false,
+            auth_time: 1,
+            firebase: { sign_in_provider: 'google.com' },
+          }) as never,
+      ),
+    };
+    const r = { resolve: vi.fn(async () => '00000000-0000-4000-8000-000000000002') };
+    await new AuthGuard(reflector, unverified, r).canActivate(ctx);
+    expect(r.resolve).toHaveBeenCalledWith(expect.objectContaining({ email: undefined }));
   });
 
   it('allows @Public routes without a token', async () => {

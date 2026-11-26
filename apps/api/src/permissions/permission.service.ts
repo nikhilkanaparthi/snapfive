@@ -11,16 +11,20 @@ export interface EventAccess {
   canDownload: boolean;
 }
 
+export type WorkspaceRole = 'owner' | 'studio_staff';
+
 export interface AccessLoader {
   load(userId: string, eventId: string): Promise<EventAccess | null>;
+  workspaceRole?(userId: string, workspaceId: string): Promise<WorkspaceRole | null>;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The one central permission service. Answers: is this an active member?
  * is the action allowed for their role? Album-level and quota checks are
- * added in later sprints on top of this.
+ * layered on top in later sprints. Every "no access at all" answer is a 404
+ * so callers cannot probe which ids exist in other tenants.
  */
 @Injectable()
 export class PermissionService {
@@ -30,13 +34,13 @@ export class PermissionService {
     if (!UUID_RE.test(eventId)) return null;
     if ('load' in this.source) return this.source.load(userId, eventId);
     const rows = await this.source.asUser(userId, (tx) =>
-      tx.execute<{
+      DbService.rows<{
         role: EventRole;
         workspace_id: string;
         workspace_type: WorkspaceType;
         host_can_upload: boolean;
         can_download: boolean;
-      }>(sql`select * from app.event_access(${eventId}::uuid)`),
+      }>(tx, sql`select * from app.event_access(${eventId}::uuid)`),
     );
     const r = rows[0];
     return r
@@ -50,10 +54,6 @@ export class PermissionService {
       : null;
   }
 
-  /**
-   * Throws 404 (not 403) when the user has no access at all, so callers
-   * cannot probe which event ids exist in other tenants.
-   */
   async assert(userId: string, eventId: string, action: Action): Promise<EventAccess> {
     const access = await this.loadAccess(userId, eventId);
     if (!access) throw new NotFoundException();
@@ -68,5 +68,30 @@ export class PermissionService {
     );
     if (!allowed) throw new ForbiddenException();
     return access;
+  }
+
+  async workspaceRole(userId: string, workspaceId: string): Promise<WorkspaceRole | null> {
+    if (!UUID_RE.test(workspaceId)) return null;
+    if ('load' in this.source)
+      return (await this.source.workspaceRole?.(userId, workspaceId)) ?? null;
+    const rows = await this.source.asUser(userId, (tx) =>
+      DbService.rows<{ role: WorkspaceRole | null }>(
+        tx,
+        sql`select app.workspace_role(${workspaceId}::uuid) as role`,
+      ),
+    );
+    return rows[0]?.role ?? null;
+  }
+
+  /** 404 if not a team member; 403 if a member without one of `roles`. */
+  async assertWorkspace(
+    userId: string,
+    workspaceId: string,
+    roles: WorkspaceRole[],
+  ): Promise<WorkspaceRole> {
+    const role = await this.workspaceRole(userId, workspaceId);
+    if (!role) throw new NotFoundException();
+    if (!roles.includes(role)) throw new ForbiddenException();
+    return role;
   }
 }

@@ -14,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -56,22 +57,31 @@ export const users = pgTable('users', {
   createdAt: createdAt(),
 });
 
-export const workspaces = pgTable('workspaces', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  type: workspaceType('type').notNull(),
-  name: text('name').notNull(),
-  subdomain: text('subdomain').unique(),
-  city: text('city'),
-  phone: text('phone'),
-  gstin: text('gstin'),
-  brandColor: text('brand_color'),
-  logoKey: text('logo_key'),
-  ownerUserId: uuid('owner_user_id')
-    .notNull()
-    .references(() => users.id),
-  createdAt: createdAt(),
-  deletedAt: ts('deleted_at'),
-});
+export const workspaces = pgTable(
+  'workspaces',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    type: workspaceType('type').notNull(),
+    name: text('name').notNull(),
+    subdomain: text('subdomain').unique(),
+    city: text('city'),
+    phone: text('phone'),
+    gstin: text('gstin'),
+    brandColor: text('brand_color'),
+    logoKey: text('logo_key'),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  // A person has at most one personal workspace (studios may run several).
+  (t) => [
+    uniqueIndex('one_personal_workspace_per_user')
+      .on(t.ownerUserId)
+      .where(sql`type = 'personal'`),
+  ],
+);
 
 export const workspaceMembers = pgTable(
   'workspace_members',
@@ -87,6 +97,41 @@ export const workspaceMembers = pgTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.workspaceId, t.userId] }), index().on(t.userId)],
+);
+
+/**
+ * Workspace-level invites for studio staff. Single-use, expiring, stored as a
+ * SHA-256 hash, bound to exactly one phone or email (security rule #6).
+ * Redeemed only via app.accept_workspace_invite().
+ */
+export const workspaceInvites = pgTable(
+  'workspace_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    role: workspaceRole('role').notNull().default('studio_staff'),
+    tokenHash: text('token_hash').notNull().unique(),
+    targetEmail: text('target_email'),
+    targetPhone: text('target_phone'),
+    expiresAt: ts('expires_at').notNull(),
+    usedAt: ts('used_at'),
+    usedBy: uuid('used_by').references(() => users.id),
+    revokedAt: ts('revoked_at'),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    check(
+      'ws_invite_bound_to_identity',
+      sql`(${t.targetEmail} IS NOT NULL) <> (${t.targetPhone} IS NOT NULL)`,
+    ),
+    check('ws_invite_staff_only', sql`${t.role} = 'studio_staff'`),
+  ],
 );
 
 export const clients = pgTable(
