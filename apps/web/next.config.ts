@@ -44,7 +44,8 @@ const csp = [
   `media-src 'self' blob: ${storage}`,
   "font-src 'self' data:",
   `connect-src 'self' ${api} ${storage} ${authEmulator} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://api.razorpay.com https://lumberjack.razorpay.com`,
-  `frame-src ${authDomain} https://api.razorpay.com https://checkout.razorpay.com https://www.google.com https://recaptcha.google.com`,
+  // Firebase sign-in uses a hidden iframe on the auth domain (or the emulator locally).
+  `frame-src ${authDomain} ${authEmulator} https://api.razorpay.com https://checkout.razorpay.com https://www.google.com https://recaptcha.google.com`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
