@@ -1,0 +1,175 @@
+{
+  "common": {
+    "getStarted": "Get started",
+    "liveDemo": "See a live gallery",
+    "signIn": "Sign in",
+    "nav": {
+      "features": "Features",
+      "events": "Events",
+      "security": "Security",
+      "pricing": "Pricing",
+      "dashboard": "Studio preview"
+    }
+  },
+  "landing": {
+    "eyebrow": "Private event photo hosting · Made for India",
+    "title": "Every moment, shared only with the people who were there.",
+    "subtitle": "{app} gives studios and families a beautiful, invite-only home for event photos — delivered over WhatsApp, protected like a bank vault, priced in rupees.",
+    "trust": "No public links. No search engines. No strangers.",
+    "eventsTitle": "One platform. Every kind of celebration.",
+    "eventsSubtitle": "Pick an event type and {app} pre-builds the albums, the wording and a backdrop that feels like the day itself.",
+    "featuresTitle": "Premium where it shows. Paranoid where it matters.",
+    "featuresSubtitle": "Everything your clients and guests touch feels luxurious. Everything underneath is built security-first.",
+    "features": {
+      "invite": {
+        "title": "Invite-only by design",
+        "body": "Every guest is invited by phone or email. Links are single-use, expire, and only work for the person they were sent to."
+      },
+      "whatsapp": {
+        "title": "Delivered on WhatsApp",
+        "body": "Send galleries the way India already shares — WhatsApp, SMS or email, with your name on every message."
+      },
+      "albums": {
+        "title": "Per-album access",
+        "body": "Bride's family sees Haldi and Mehendi; office friends see the Reception. You decide, album by album."
+      },
+      "originals": {
+        "title": "Full-quality originals",
+        "body": "Owners and hosts download originals. Guests get crisp web copies — only if you allow it."
+      },
+      "brand": {
+        "title": "Your brand, front and centre",
+        "body": "Your logo, your colours, your subdomain. Guests see “Photos by your studio”, never ours."
+      },
+      "upi": {
+        "title": "UPI & GST-ready",
+        "body": "Pay by UPI, cards or netbanking. Studios get proper tax invoices with GSTIN."
+      },
+      "trash": {
+        "title": "30-day safety net",
+        "body": "Deleted something by mistake? Only the owner can delete, and everything is restorable for 30 days."
+      },
+      "heic": {
+        "title": "Any camera, any phone",
+        "body": "RAW-to-JPEG exports, iPhone HEIC and huge batches upload straight to storage, resumable."
+      }
+    },
+    "securityTitle": "Your photos never touch a public URL.",
+    "securitySubtitle": "Security isn't a feature we bolted on. It's the first priority in how {app} is built.",
+    "security": [
+      "Private storage — public access blocked at the bucket level",
+      "Every photo served via a signed link that expires in minutes",
+      "Database-level isolation between every studio and family",
+      "Passwordless sign-in with Google or a one-time code — nothing to leak",
+      "Location data stripped from every shared copy",
+      "Every delete, restore and invite is audit-logged"
+    ],
+    "pricingTitle": "Prepaid. Predictable. No surprises.",
+    "pricingSubtitle": "Buy storage for a fixed period. Reminders at 30, 7 and 1 day before it ends — and a grace period after.",
+    "perPeriod": "for {months} months",
+    "ctaTitle": "Your next event deserves better than a Drive link.",
+    "ctaBody": "Set up in minutes. Your first gallery can be live before the reception ends."
+  },
+  "studio": {
+    "audienceTitle": "For photographers & studios",
+    "audienceBody": "Run every client and event from one studio, with your team, your branding and one pooled plan.",
+    "points": [
+      "Clients, events and team members in one place",
+      "“Deliver to client” in one tap",
+      "Studio plan pooled across clients",
+      "Tax invoices with your GSTIN"
+    ],
+    "cta": "I'm a photographer or studio",
+    "workspace": "Studio",
+    "team": "Team members",
+    "clients": "Clients",
+    "host": "Client (host)",
+    "guests": "Guests",
+    "deliver": "Deliver to client",
+    "plan": "Studio plan",
+    "invoice": "Tax invoice",
+    "byline": "Photos by {name}"
+  },
+  "personal": {
+    "audienceTitle": "For your own event",
+    "audienceBody": "Hosting a wedding, a birthday or a family festival? Share every photo privately with just your people.",
+    "points": [
+      "Create your event in under a minute",
+      "Invite people by WhatsApp or email",
+      "Choose who sees which albums",
+      "One simple event plan"
+    ],
+    "cta": "I'm sharing my own event",
+    "workspace": "My account",
+    "events": "My events",
+    "host": "You (host)",
+    "guests": "People you've invited",
+    "deliver": "Invite people",
+    "plan": "Event plan",
+    "invoice": "Receipt",
+    "byline": "Shared by {name}"
+  },
+  "onboarding": {
+    "question": "Who's setting up {app}?",
+    "hint": "This shapes your workspace. You can upgrade from personal to studio later.",
+    "studioDesc": "Deliver galleries to clients under your own brand, with your team.",
+    "personalDesc": "Share photos from your own wedding, birthday or family event.",
+    "back": "Back",
+    "continue": "Continue",
+    "detailsTitle": {
+      "studio": "Tell us about your studio",
+      "personal": "First, a little about you"
+    },
+    "name": {
+      "studio": "Studio name",
+      "personal": "Your name"
+    },
+    "phone": "Mobile number",
+    "city": "City",
+    "eventTitle": "Create your first event",
+    "eventName": "Event name",
+    "eventType": "What kind of event?",
+    "albums": "Albums we'll create for you",
+    "doneTitle": "Beautiful. You're almost live.",
+    "doneBody": "Next: choose your plan, upload photos and invite people.",
+    "preview": "Preview"
+  },
+  "host": {
+    "greeting": "Welcome back, {name}",
+    "yourEvent": "Your event",
+    "openGallery": "Open gallery",
+    "upload": "Upload photos",
+    "photos": "Photos",
+    "albums": "Albums",
+    "storage": "Storage used",
+    "daysLeft": "Days of hosting left",
+    "activity": "Recent activity",
+    "access": "Who can see",
+    "allAlbums": "All albums",
+    "nAlbums": "{n, plural, one {# album} other {# albums}}",
+    "downloads": "Downloads",
+    "revoke": "Remove access",
+    "status": {
+      "joined": "Joined",
+      "invited": "Invited",
+      "expired": "Invite expired"
+    },
+    "inviteVia": "Invite by",
+    "invitePlaceholder": {
+      "whatsapp": "WhatsApp number, e.g. +91 98765 43210",
+      "sms": "Mobile number",
+      "email": "Email address"
+    },
+    "sendInvite": "Send invite",
+    "inviteNote": "Each invite works once, only for that number or email, and expires in 7 days.",
+    "planEnds": "Ends {date}",
+    "extend": "Extend plan",
+    "studioDelivered": "Delivered by {studio}",
+    "studioPays": "Your studio manages storage and billing for this event.",
+    "contactStudio": "Contact studio",
+    "uploadOff": "Your studio hasn't turned on uploads for hosts.",
+    "trash": "Trash",
+    "trashNote": "Deleted photos stay here for 30 days.",
+    "inviteGuests": "Invite guests"
+  }
+}

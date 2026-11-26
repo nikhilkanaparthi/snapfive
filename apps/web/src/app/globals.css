@@ -1,0 +1,221 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+html {
+  scroll-behavior: smooth;
+}
+body {
+  @apply bg-ivory text-ink antialiased;
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .glass {
+    @apply border border-white/15 bg-white/10 backdrop-blur-xl shadow-glass;
+  }
+  .glass-light {
+    @apply border border-white/60 bg-white/60 backdrop-blur-xl shadow-lift;
+  }
+  .gold-text {
+    background: linear-gradient(100deg, #9c7a3a 0%, #e8d3a2 40%, #c9a45c 60%, #9c7a3a 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmer 6s linear infinite;
+  }
+  .grain::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.06;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+/* ---------- Event background animations ---------- */
+@keyframes shimmer {
+  to {
+    background-position: -200% center;
+  }
+}
+@keyframes fall {
+  0% {
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--drift, 40px), 112vh, 0) rotate(var(--spin, 540deg));
+    opacity: 0.9;
+  }
+}
+@keyframes rise {
+  0% {
+    transform: translate3d(0, 20vh, 0) rotate(-4deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(var(--drift, 20px), -45vh, 0) rotate(4deg);
+  }
+  100% {
+    transform: translate3d(0, -120vh, 0) rotate(-4deg);
+    opacity: 0.85;
+  }
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(var(--r, 0deg));
+  }
+  50% {
+    transform: translate3d(var(--fx, 10px), var(--fy, -18px), 0) rotate(calc(var(--r, 0deg) + 8deg));
+  }
+}
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes flicker {
+  0%,
+  100% {
+    transform: scaleY(1) scaleX(1);
+    opacity: 1;
+  }
+  25% {
+    transform: scaleY(1.12) scaleX(0.92);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scaleY(0.94) scaleX(1.05);
+    opacity: 1;
+  }
+  75% {
+    transform: scaleY(1.08) scaleX(0.96);
+    opacity: 0.85;
+  }
+}
+@keyframes burst {
+  0% {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@keyframes aurora {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(8%, -6%, 0) scale(1.15);
+  }
+  66% {
+    transform: translate3d(-6%, 5%, 0) scale(0.92);
+  }
+}
+@keyframes grid-pan {
+  to {
+    background-position:
+      0 64px,
+      64px 0;
+  }
+}
+@keyframes streak {
+  0% {
+    transform: translateX(-30vw);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(130vw);
+    opacity: 0;
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.anim-fall {
+  animation: fall var(--dur, 12s) linear var(--delay, 0s) infinite;
+}
+.anim-rise {
+  animation: rise var(--dur, 18s) ease-in-out var(--delay, 0s) infinite;
+}
+.anim-float {
+  animation: float var(--dur, 8s) ease-in-out var(--delay, 0s) infinite;
+}
+.anim-spin-slow {
+  animation: spin-slow var(--dur, 120s) linear infinite;
+}
+.anim-twinkle {
+  animation: twinkle var(--dur, 3s) ease-in-out var(--delay, 0s) infinite;
+}
+.anim-flicker {
+  animation: flicker var(--dur, 1.6s) ease-in-out var(--delay, 0s) infinite;
+  transform-origin: 50% 100%;
+}
+.anim-burst {
+  animation: burst var(--dur, 4s) ease-out var(--delay, 0s) infinite;
+}
+.anim-aurora {
+  animation: aurora var(--dur, 22s) ease-in-out var(--delay, 0s) infinite;
+}
+.anim-streak {
+  animation: streak var(--dur, 9s) linear var(--delay, 0s) infinite;
+}
+.anim-fade-up {
+  animation: fade-up 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--delay, 0s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*='anim-'],
+  .gold-text {
+    animation: none !important;
+  }
+}
