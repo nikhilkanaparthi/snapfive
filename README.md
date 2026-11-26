@@ -12,16 +12,24 @@ Invite-only event photo hosting for studios and families. See `CLAUDE.md` for pr
 | `packages/shared` | `APP_NAME`, role/permission matrix (`can()`), event types + themes, plans, Zod schemas                                                            |
 | `packages/db`     | Drizzle schema, SQL migrations incl. **row-level security**, cross-tenant test suite                                                              |
 
-## Getting started
+## Status
+
+All roadmap sprints (0–5) and Phase 2 groundwork are built. See `docs/ops/runbook.md`
+(running, backups, load test) and `docs/security/pentest-scope.md` (controls + test scope).
+
+## Getting started (no Docker; Homebrew Postgres/Redis/MinIO/FFmpeg)
 
 ```bash
-pnpm install
-pnpm build                      # builds shared + db first
-pnpm --filter @snap5/web dev    # http://localhost:3000 (no backend needed)
-pnpm test                       # incl. RLS suite on embedded Postgres (PGlite)
+pnpm install && pnpm build && cp .env.example .env
+pnpm db:init && pnpm postgres     # terminal 1
+pnpm redis                        # terminal 2
+pnpm storage                      # terminal 3, then: pnpm storage:setup && pnpm db:migrate
+pnpm emulators                    # terminal 4 (OTP codes at http://localhost:4001/auth)
+pnpm --filter @snap5/api dev      # terminal 5
+pnpm --filter @snap5/worker dev   # terminal 6
+pnpm --filter @snap5/web dev      # terminal 7 → http://localhost:3000
+pnpm test                         # 200+ tests incl. RLS, API e2e, worker jobs
 ```
-
-Full stack (needs Docker): `cp .env.example .env && pnpm infra:up && pnpm db:migrate && pnpm dev`.
 
 ## Security model (Phase 0)
 

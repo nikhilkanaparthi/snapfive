@@ -24,6 +24,15 @@ const envSchema = z
     S3_ACCESS_KEY_ID: z.string().optional(),
     S3_SECRET_ACCESS_KEY: z.string().optional(),
     REDIS_URL: z.string().url().optional(),
+    /**
+     * Private beta: comma-separated phones/emails allowed to CREATE workspaces.
+     * Empty = open sign-up. Invited guests/hosts can always join their events.
+     */
+    BETA_ALLOWLIST: z.string().optional(),
+    /** Requests per minute per client IP (route-specific limits still apply). */
+    RATE_LIMIT_PER_MIN: z.coerce.number().int().min(10).default(120),
+    /** Behind Cloudflare/a load balancer: number of proxy hops to trust for the client IP. */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     // Razorpay (test keys locally; without keys, a dev-only payment simulator is used).
     RAZORPAY_KEY_ID: z.string().optional(),
     RAZORPAY_KEY_SECRET: z.string().optional(),

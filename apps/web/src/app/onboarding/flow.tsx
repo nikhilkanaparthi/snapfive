@@ -203,9 +203,12 @@ export function OnboardingFlow() {
                     )}
                     {create.error && (
                       <p role="alert" className="text-sm text-rose-600">
-                        {create.error instanceof ApiError
-                          ? create.error.message
-                          : 'Something went wrong'}
+                        {create.error instanceof ApiError &&
+                        create.error.body?.code === 'beta_closed'
+                          ? 'Snap5 is in private beta. If someone invited you to their event, open the link they sent — otherwise we’ll let you in soon!'
+                          : create.error instanceof ApiError
+                            ? create.error.message
+                            : 'Something went wrong'}
                       </p>
                     )}
                     <div className="flex items-center justify-between pt-4">

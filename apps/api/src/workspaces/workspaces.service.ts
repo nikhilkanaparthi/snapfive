@@ -1,7 +1,14 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { auditLog, workspaceMembers, workspaces } from '@snap5/db';
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { auditLog, users, workspaceMembers, workspaces } from '@snap5/db';
 import type { CreateWorkspaceInput } from '@snap5/shared';
 import { and, eq, isNull } from '@snap5/db';
+import { ENV, type Env } from '../config/env';
 import { DbService } from '../db/db.module';
 import { PermissionService } from '../permissions/permission.service';
 
@@ -21,13 +28,35 @@ export class WorkspacesService {
   constructor(
     private readonly db: DbService,
     private readonly permissions: PermissionService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
+
+  /** Private beta: only allow-listed (verified) phones/emails may create workspaces. */
+  private async assertBetaAccess(userId: string) {
+    const list = (this.env.BETA_ALLOWLIST ?? '')
+      .split(',')
+      .map((x) => x.trim().toLowerCase())
+      .filter(Boolean);
+    if (!list.length) return;
+    const [u] = await this.db.asUser(userId, (tx) =>
+      tx.select({ phone: users.phone, email: users.email }).from(users).where(eq(users.id, userId)),
+    );
+    const ids = [u?.phone, u?.email].filter(Boolean).map((x) => x!.toLowerCase());
+    if (!ids.some((x) => list.includes(x))) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'beta_closed',
+        message: 'Snap5 is in private beta. We’ll let you in soon!',
+      });
+    }
+  }
 
   /**
    * Creates the workspace and the owner's membership in ONE transaction, under
    * RLS as the signed-in user. owner_user_id always comes from the session.
    */
   async create(userId: string, input: CreateWorkspaceInput): Promise<WorkspaceSummary> {
+    await this.assertBetaAccess(userId);
     try {
       return await this.db.asUser(userId, async (tx) => {
         const [ws] = await tx

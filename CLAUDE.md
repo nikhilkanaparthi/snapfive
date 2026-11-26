@@ -139,6 +139,10 @@ Priorities, in order: **1. Security/privacy 2. Profitability 3. Speed for a smal
 
 ## Roadmap
 
+Status (2026-11-26): Phase 0 and Sprints 1–5 built on stacked branches (`sprint-1` … `sprint-5`,
+`phase-2`); Phase 2 groundwork done (restore drill, k6 load test, CSP, private-beta allowlist,
+draft legal pages, pen-test scope). External pen test and legal review still to do.
+
 - **Phase 0 (foundation):** monorepo, docker-compose, base schema with RLS, CI, lint/format.
 - **Sprint 1:** auth (Google + phone OTP), workspace sign-up (studio/personal), staff roles, cross-tenant test suite.
 - **Sprint 2:** clients, events, albums, owner-only delete + trash, direct multipart upload, quota checks.

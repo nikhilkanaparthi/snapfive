@@ -38,7 +38,9 @@ import { WorkspacesService } from './workspaces/workspaces.service';
     DbModule,
     PermissionsModule,
     // In-memory per instance for now; moves to Redis storage when we scale out.
-    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
+    ThrottlerModule.forRoot([
+      { name: 'default', ttl: 60_000, limit: Number(process.env.RATE_LIMIT_PER_MIN ?? 120) },
+    ]),
   ],
   controllers: [
     HealthController,

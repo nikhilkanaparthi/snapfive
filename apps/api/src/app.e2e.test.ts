@@ -11,6 +11,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from './app.module';
 import { FirebaseService } from './auth/firebase.service';
+import { ENV } from './config/env';
 import { DbService } from './db/db.module';
 import { FakeFirebase } from './test/fake-firebase';
 
@@ -131,6 +132,28 @@ describe('workspace sign-up', () => {
       .get(`/workspaces/not-a-uuid`)
       .set(auth(fb.issue(owner)))
       .expect(404);
+  });
+});
+
+describe('private beta gate', () => {
+  it('only allow-listed people can create workspaces; invitees are unaffected', async () => {
+    const env = app.get<{ BETA_ALLOWLIST?: string }>(ENV);
+    env.BETA_ALLOWLIST = '+919800000077, Beta@Lumen.in';
+    try {
+      const r = await http()
+        .post('/workspaces')
+        .set(auth(fb.issue({ uid: 'fb-nobeta', phone: '+919800000076' })))
+        .send({ type: 'personal', name: 'Not Yet', phone: '+919800000076' })
+        .expect(403);
+      expect(r.body.code).toBe('beta_closed');
+      await http()
+        .post('/workspaces')
+        .set(auth(fb.issue({ uid: 'fb-beta', email: 'beta@lumen.in' })))
+        .send({ type: 'personal', name: 'Beta Tester', phone: '+919800000075' })
+        .expect(201);
+    } finally {
+      env.BETA_ALLOWLIST = undefined;
+    }
   });
 });
 

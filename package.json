@@ -22,7 +22,9 @@
     "storage": "mkdir -p .data/minio && MINIO_ROOT_USER=minioadmin MINIO_ROOT_PASSWORD=minioadmin minio server .data/minio --address :9000 --console-address :9001",
     "storage:setup": "pnpm --filter @snap5/api storage:setup",
     "db:init": "bash infra/postgres/dev-init.sh",
-    "postgres": "/opt/homebrew/opt/postgresql@16/bin/postgres -D .data/postgres -p 5432 -k /tmp"
+    "postgres": "/opt/homebrew/opt/postgresql@16/bin/postgres -D .data/postgres -p 5432 -k /tmp",
+    "db:backup": "bash -c \"set -a; . ./.env; set +a; bash infra/backup/backup.sh\"",
+    "db:restore-drill": "bash -c \"set -a; . ./.env; set +a; bash infra/backup/restore-drill.sh\""
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
