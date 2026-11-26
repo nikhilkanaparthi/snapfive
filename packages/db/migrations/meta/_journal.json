@@ -50,6 +50,27 @@
       "when": 1795704615886,
       "tag": "0006_sprint2_security",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795705421555,
+      "tag": "0007_decor_and_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795705422087,
+      "tag": "0008_sprint3_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795705906559,
+      "tag": "0009_decor_soft_delete",
+      "breakpoints": true
     }
   ]
 }

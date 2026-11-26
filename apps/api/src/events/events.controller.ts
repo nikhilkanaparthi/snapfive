@@ -129,6 +129,10 @@ export class EventsController {
   ) {
     return this.photos.list(s.userId, id, cursor);
   }
+  @Get('photos/:photoId/download')
+  download(@CurrentSession() s: Session, @Param('photoId') id: string) {
+    return this.photos.download(s.userId, id);
+  }
   @RequireRecentAuth()
   @Post('events/:eventId/photos/delete')
   removePhotos(

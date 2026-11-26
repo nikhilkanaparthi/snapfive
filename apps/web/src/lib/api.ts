@@ -171,3 +171,43 @@ export function formatBytes(n: number): string {
   }
   return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
 }
+
+// ---- Sprint 3: décor ----
+export interface DecorItem {
+  id: string;
+  kind: 'image' | 'video' | 'audio';
+  status: 'pending' | 'processing' | 'ready' | 'failed';
+  filename: string | null;
+  width: number | null;
+  height: number | null;
+  durationSec: number | null;
+  sortOrder: number;
+  url: string | null;
+  hdUrl: string | null;
+  sdUrl: string | null;
+  posterUrl: string | null;
+  audioUrl: string | null;
+}
+export interface ThemeSettings {
+  id: string;
+  albumId: string | null;
+  preset: 'royal' | 'floral' | 'minimal' | 'party' | 'corporate' | 'custom';
+  accent: string;
+  font: 'serif' | 'serif_italic' | 'sans';
+  overlayMode: 'dark' | 'light' | 'blur';
+  overlayStrength: number;
+  transition: 'crossfade' | 'zoom';
+  intervalSec: number;
+  placement: 'cover' | 'cover_and_grid';
+  shuffle: boolean;
+  musicEnabled: boolean;
+  musicMediaId: string | null;
+}
+export interface ThemeView {
+  theme: ThemeSettings | null;
+  inherited: boolean;
+  items: DecorItem[];
+  music: DecorItem | null;
+  canManage: boolean;
+  usage: { bytes: number; freeBytes: number } | null;
+}

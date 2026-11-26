@@ -20,7 +20,9 @@
     "emulators": "firebase emulators:start --only auth --project demo-snap5",
     "redis": "mkdir -p .data/redis && redis-server --port 6379 --dir .data/redis --save '' --appendonly no",
     "storage": "mkdir -p .data/minio && MINIO_ROOT_USER=minioadmin MINIO_ROOT_PASSWORD=minioadmin minio server .data/minio --address :9000 --console-address :9001",
-    "storage:setup": "pnpm --filter @snap5/api storage:setup"
+    "storage:setup": "pnpm --filter @snap5/api storage:setup",
+    "db:init": "bash infra/postgres/dev-init.sh",
+    "postgres": "/opt/homebrew/opt/postgresql@16/bin/postgres -D .data/postgres -p 5432 -k /tmp"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

@@ -5,6 +5,7 @@ import { ENV, type Env } from '../config/env';
 /** Queue names shared with apps/worker. */
 export const QUEUES = {
   imageProcess: 'image-process',
+  decorProcess: 'decor-process',
   zipBuild: 'zip-build',
   lifecycle: 'lifecycle',
   notify: 'notify',

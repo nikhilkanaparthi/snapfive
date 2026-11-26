@@ -211,6 +211,23 @@ body {
     opacity: 0;
   }
 }
+@keyframes kenburns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.12) translate(-1%, -1%);
+  }
+}
+@keyframes eq {
+  0%,
+  100% {
+    transform: scaleY(0.4);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
 @keyframes fade-up {
   from {
     opacity: 0;

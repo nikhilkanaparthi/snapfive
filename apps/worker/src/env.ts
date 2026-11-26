@@ -1,0 +1,25 @@
+import { z } from 'zod';
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  REDIS_URL: z.string().url(),
+  /** Least-privilege worker role (snap5_worker), never the owner or app role. */
+  WORKER_DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//),
+  S3_ENDPOINT: z.string().url(),
+  S3_REGION: z.string().default('auto'),
+  S3_BUCKET: z.string().min(3),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(3),
+});
+export type WorkerEnv = z.infer<typeof schema>;
+
+export function loadWorkerEnv(src: NodeJS.ProcessEnv = process.env): WorkerEnv {
+  const r = schema.safeParse(src);
+  if (!r.success) {
+    throw new Error(
+      `Invalid worker environment:\n  ${r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('\n  ')}`,
+    );
+  }
+  return r.data;
+}

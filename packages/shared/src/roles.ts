@@ -19,6 +19,8 @@ export const ACTIONS = [
   'content.delete',
   'content.restore',
   'event.transfer',
+  /** Manage event theme & background décor (owner, studio staff, host). */
+  'decor.manage',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -54,6 +56,7 @@ export function can(ctx: PermissionContext, action: Action): boolean {
         case 'photo.download':
         case 'photo.download_original':
         case 'member.invite':
+        case 'decor.manage':
           return true;
         case 'photo.upload':
           return ctx.hostCanUpload === true;

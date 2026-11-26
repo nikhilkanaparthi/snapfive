@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -20,6 +21,7 @@ import {
 } from '@snap5/db';
 import { UPLOAD_PART_BYTES, type CompleteUploadInput, type CreateUploadInput } from '@snap5/shared';
 import { DbService } from '../db/db.module';
+import { permissionsFor } from '../events/events.service';
 import { PermissionService, UUID_RE } from '../permissions/permission.service';
 import { QueueService, QUEUES } from '../queue/queue.service';
 import { QuotaService } from '../quota/quota.service';
@@ -192,6 +194,9 @@ export class PhotosService {
           height: photos.height,
           takenAt: photos.takenAt,
           createdAt: photos.createdAt,
+          objectKey: photos.objectKey,
+          workspaceId: photos.workspaceId,
+          eventId: photos.eventId,
         })
         .from(photos)
         .where(
@@ -205,10 +210,63 @@ export class PhotosService {
         .orderBy(desc(photos.createdAt))
         .limit(100),
     );
+    // URLs are minted only after the permission check above (5-15 min lifetime).
+    const signed = await Promise.all(
+      rows.map(async ({ objectKey: key, workspaceId: ws, eventId: ev, ...r }) => {
+        if (r.status !== 'ready') return { ...r, thumbUrl: null, webUrl: null };
+        const [thumbUrl, webUrl] = await Promise.all([
+          this.storage.signGet(objectKey(ws, ev, 'thumb', key, '.webp')),
+          this.storage.signGet(objectKey(ws, ev, 'web', key, '.webp')),
+        ]);
+        return { ...r, thumbUrl, webUrl };
+      }),
+    );
     return {
-      photos: rows,
+      photos: signed,
       nextCursor: rows.length === 100 ? rows[99]!.createdAt.toISOString() : null,
     };
+  }
+
+  /**
+   * Single-photo download. Owner, staff and hosts get the original; guests get
+   * the web-size copy, and only if the owner allowed downloads for them.
+   */
+  async download(userId: string, photoId: string) {
+    if (!UUID_RE.test(photoId)) throw new NotFoundException();
+    const [p] = await this.db.asUser(userId, (tx) =>
+      tx
+        .select({
+          eventId: photos.eventId,
+          workspaceId: photos.workspaceId,
+          objectKey: photos.objectKey,
+          filename: photos.filename,
+          status: photos.status,
+        })
+        .from(photos)
+        .where(and(eq(photos.id, photoId), isNull(photos.deletedAt))),
+    );
+    if (!p || p.status !== 'ready') throw new NotFoundException();
+    const perms = permissionsFor(await this.permissions.assert(userId, p.eventId, 'photo.view'));
+    const base = (p.filename ?? 'photo').replace(/\.[^.]+$/, '');
+    if (perms['photo.download_original']) {
+      const url = await this.storage.signGet(
+        objectKey(p.workspaceId, p.eventId, 'original', p.objectKey),
+        {
+          downloadName: p.filename ?? `${base}.jpg`,
+        },
+      );
+      return { url, quality: 'original' as const };
+    }
+    if (perms['photo.download']) {
+      const url = await this.storage.signGet(
+        objectKey(p.workspaceId, p.eventId, 'web', p.objectKey, '.webp'),
+        {
+          downloadName: `${base}.webp`,
+        },
+      );
+      return { url, quality: 'web' as const };
+    }
+    throw new ForbiddenException('Downloads are turned off for you on this event');
   }
 
   /** Owner-only soft delete (step-up at the route); the DB trigger also enforces it. */

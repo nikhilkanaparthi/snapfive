@@ -42,6 +42,19 @@ export const lifecycleStatus = pgEnum('lifecycle_status', [
   'deleted',
 ]);
 export const albumAccess = pgEnum('album_access', ['all', 'selected']);
+export const vibePreset = pgEnum('vibe_preset', [
+  'royal',
+  'floral',
+  'minimal',
+  'party',
+  'corporate',
+  'custom',
+]);
+export const themeFont = pgEnum('theme_font', ['serif', 'serif_italic', 'sans']);
+export const overlayMode = pgEnum('overlay_mode', ['dark', 'light', 'blur']);
+export const themeTransition = pgEnum('theme_transition', ['crossfade', 'zoom']);
+export const themePlacement = pgEnum('theme_placement', ['cover', 'cover_and_grid']);
+export const mediaKind = pgEnum('media_kind', ['image', 'video', 'audio']);
 export const photoStatus = pgEnum('photo_status', ['pending', 'processing', 'ready', 'failed']);
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
@@ -250,6 +263,9 @@ export const photos = pgTable(
     /** S3 multipart upload id while status = 'pending'. */
     uploadId: text('upload_id'),
     takenAt: ts('taken_at'),
+    /** Bytes of the derived copies (usage/cost tracking; quota counts originals only). */
+    webBytes: bigint('web_bytes', { mode: 'number' }),
+    thumbBytes: bigint('thumb_bytes', { mode: 'number' }),
     originalBytes: bigint('original_bytes', { mode: 'number' }).notNull(),
     mimeType: text('mime_type'),
     width: integer('width'),
@@ -313,4 +329,84 @@ export const auditLog = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.workspaceId, t.createdAt)],
+);
+
+/**
+ * Event theme & background décor (CLAUDE.md "Event themes and background
+ * décor"). One theme per event (album_id NULL) and optionally one per album
+ * (album override).
+ */
+export const themes = pgTable(
+  'themes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id),
+    albumId: uuid('album_id').references(() => albums.id),
+    preset: vibePreset('preset').notNull().default('minimal'),
+    accent: text('accent').notNull().default('#c9a45c'),
+    font: themeFont('font').notNull().default('serif'),
+    overlayMode: overlayMode('overlay_mode').notNull().default('dark'),
+    overlayStrength: integer('overlay_strength').notNull().default(35),
+    transition: themeTransition('transition').notNull().default('crossfade'),
+    intervalSec: integer('interval_sec').notNull().default(8),
+    placement: themePlacement('placement').notNull().default('cover'),
+    shuffle: boolean('shuffle').notNull().default(false),
+    musicMediaId: uuid('music_media_id'),
+    musicEnabled: boolean('music_enabled').notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [
+    uniqueIndex('one_event_theme')
+      .on(t.eventId)
+      .where(sql`album_id IS NULL AND deleted_at IS NULL`),
+    uniqueIndex('one_album_theme')
+      .on(t.albumId)
+      .where(sql`album_id IS NOT NULL AND deleted_at IS NULL`),
+    check('theme_interval', sql`${t.intervalSec} BETWEEN 5 AND 15`),
+    check('theme_overlay', sql`${t.overlayStrength} BETWEEN 0 AND 80`),
+    check('theme_accent', sql`${t.accent} ~ '^#[0-9a-fA-F]{6}$'`),
+  ],
+);
+
+export const themeMedia = pgTable(
+  'theme_media',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id),
+    themeId: uuid('theme_id')
+      .notNull()
+      .references(() => themes.id),
+    kind: mediaKind('kind').notNull(),
+    objectKey: uuid('object_key').notNull().unique().defaultRandom(),
+    posterKey: uuid('poster_key'),
+    filename: text('filename'),
+    mimeType: text('mime_type'),
+    width: integer('width'),
+    height: integer('height'),
+    durationSec: integer('duration_sec'),
+    /** Original upload size (counts toward quota beyond the free décor allowance). */
+    bytes: bigint('bytes', { mode: 'number' }).notNull(),
+    processedBytes: bigint('processed_bytes', { mode: 'number' }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    status: photoStatus('status').notNull().default('pending'),
+    uploadId: text('upload_id'),
+    uploadedBy: uuid('uploaded_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    deletedAt: ts('deleted_at'),
+  },
+  (t) => [index().on(t.themeId), index().on(t.eventId)],
 );

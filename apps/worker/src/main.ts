@@ -1,30 +1,46 @@
+import { createDb } from '@snap5/db';
 import { APP_NAME } from '@snap5/shared';
 import { Worker, type Job } from 'bullmq';
-import IORedis from 'ioredis';
-import { QUEUES, type ImageProcessJob } from './queues';
+import { loadWorkerEnv } from './env';
+import { markDecorFailed, runDecorJob, type DecorJobData } from './jobs/decor.job';
+import { markPhotoFailed, runImageJob, type ImageJobData } from './jobs/image.job';
+import { QUEUES } from './queues';
+import { s3Store } from './storage';
 
-const url = process.env.REDIS_URL;
-if (!url) throw new Error('REDIS_URL is required');
-const connection = new IORedis(url, { maxRetriesPerRequest: null });
+const env = loadWorkerEnv();
+const { db, close } = createDb(env.WORKER_DATABASE_URL, { max: env.WORKER_CONCURRENCY * 2 });
+const store = s3Store(env);
+const url = new URL(env.REDIS_URL);
+const connection = {
+  host: url.hostname,
+  port: Number(url.port || 6379),
+  password: url.password || undefined,
+};
+
+const lastAttempt = (job?: Job) => Boolean(job && job.attemptsMade >= (job.opts.attempts ?? 1));
 
 const workers = [
-  new Worker<ImageProcessJob>(
-    QUEUES.imageProcess,
-    async (job: Job<ImageProcessJob>) => {
-      // Sprint 3: validate magic bytes, strip EXIF/GPS, write thumb/web variants.
-      console.log(`[image] received photo ${job.data.photoId}`);
-    },
-    { connection, concurrency: 4 },
-  ),
+  new Worker<ImageJobData>(QUEUES.imageProcess, (job) => runImageJob(db, store, job.data), {
+    connection,
+    concurrency: env.WORKER_CONCURRENCY,
+  }).on('failed', (job, err) => {
+    console.error(`[image] ${job?.data.photoId} failed: ${err.message}`);
+    if (lastAttempt(job)) void markPhotoFailed(db, job!.data.photoId);
+  }),
+  new Worker<DecorJobData>(QUEUES.decorProcess, (job) => runDecorJob(db, store, job.data), {
+    connection,
+    concurrency: 1, // FFmpeg is CPU-heavy
+  }).on('failed', (job, err) => {
+    console.error(`[decor] ${job?.data.mediaId} failed: ${err.message}`);
+    if (lastAttempt(job)) void markDecorFailed(db, job!.data.mediaId);
+  }),
 ];
 
-for (const w of workers)
-  w.on('failed', (job, err) => console.error(`[${w.name}] job ${job?.id} failed`, err.message));
 console.log(`${APP_NAME} worker started: ${workers.map((w) => w.name).join(', ')}`);
 
 async function shutdown() {
   await Promise.all(workers.map((w) => w.close()));
-  await connection.quit();
+  await close();
   process.exit(0);
 }
 process.on('SIGTERM', shutdown);

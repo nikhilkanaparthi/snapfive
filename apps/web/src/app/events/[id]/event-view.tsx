@@ -9,6 +9,7 @@ import {
   ImagePlus,
   Loader2,
   Lock,
+  Palette,
   Pencil,
   Plus,
   Settings2,
@@ -21,11 +22,21 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import { RequireAuth } from '@/components/auth/require-auth';
 import { EventBackground } from '@/components/backgrounds/event-background';
+import { DecorPanel } from '@/components/decor/decor-panel';
+import { DecorPlayer, MusicButton } from '@/components/decor/decor-player';
 import { Uploader } from '@/components/events/uploader';
+import { openLightbox } from '@/components/gallery/lightbox-pswp';
 import { PhotoTile } from '@/components/gallery/photo-tile';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
-import { api, ApiError, formatBytes, type EventDetail, type PhotoItem } from '@/lib/api';
+import {
+  api,
+  ApiError,
+  formatBytes,
+  type EventDetail,
+  type PhotoItem,
+  type ThemeView,
+} from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 export function EventView({ id }: { id: string }) {
@@ -80,6 +91,7 @@ function Gallery({ ev }: { ev: EventDetail }) {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [settings, setSettings] = useState(false);
+  const [decorOpen, setDecorOpen] = useState(false);
   const [newAlbum, setNewAlbum] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -98,11 +110,46 @@ function Gallery({ ev }: { ev: EventDetail }) {
         pg.photos.some((x) => x.status === 'processing' || x.status === 'pending'),
       )
         ? 4000
-        : false,
+        : 8 * 60 * 1000, // renew signed URLs before they expire (10 min)
   });
+  // Theme for the album being viewed (its own override, or the event's).
+  const themeQ = useQuery({
+    queryKey: ['theme', ev.id, album?.id ?? null],
+    queryFn: () => api<ThemeView>(`/events/${ev.id}/theme${album ? `?albumId=${album.id}` : ''}`),
+    refetchInterval: 8 * 60 * 1000,
+  });
+  const theme = themeQ.data?.theme ?? null;
+  const decor = themeQ.data?.items.filter((i) => i.status === 'ready') ?? [];
+  const hasDecor = Boolean(theme && decor.length);
+  const coverDark = hasDecor ? theme!.overlayMode !== 'light' : dark;
+  const titleFont =
+    theme?.font === 'sans'
+      ? 'font-sans font-semibold tracking-tight'
+      : theme?.font === 'serif_italic'
+        ? 'font-display italic'
+        : 'font-display';
+  const music =
+    theme?.musicEnabled && themeQ.data?.music?.audioUrl ? themeQ.data.music.audioUrl : null;
+  const canDownload = p['photo.download'] || p['photo.download_original'];
   const photos = useMemo(
     () => photosQ.data?.pages.flatMap((pg) => pg.photos) ?? [],
     [photosQ.data],
+  );
+  const slides = useMemo(
+    () =>
+      photos
+        .filter((x) => x.webUrl && x.width && x.height)
+        .map((x) => {
+          const scale = Math.min(1, 2048 / Math.max(x.width!, x.height!));
+          return {
+            id: x.id,
+            src: x.webUrl!,
+            width: Math.round(x.width! * scale),
+            height: Math.round(x.height! * scale),
+            alt: x.filename ?? '',
+          };
+        }),
+    [photos],
   );
 
   const refresh = useCallback(() => {
@@ -147,8 +194,18 @@ function Gallery({ ev }: { ev: EventDetail }) {
   return (
     <div className={cn('min-h-screen', dark ? 'bg-ink text-white' : 'bg-ivory text-ink')}>
       {/* Cover */}
-      <header className="relative isolate h-[56svh] min-h-[420px] overflow-hidden">
-        <EventBackground type={ev.type} />
+      <header
+        className={cn(
+          'relative isolate h-[56svh] min-h-[420px] overflow-hidden',
+          coverDark ? 'text-white' : 'text-ink',
+        )}
+      >
+        {/* Photos load first; décor starts once the grid has its first page. */}
+        {hasDecor ? (
+          <DecorPlayer items={decor} theme={theme!} start={photosQ.isFetched} />
+        ) : (
+          <EventBackground type={ev.type} />
+        )}
         <div
           className={cn(
             'absolute inset-0 bg-gradient-to-b from-transparent from-60%',
@@ -172,7 +229,12 @@ function Gallery({ ev }: { ev: EventDetail }) {
             {cfg.label}
             {date ? ` · ${date}` : ''}
           </p>
-          <h1 className="anim-fade-up mt-4 font-display text-5xl font-medium tracking-tight sm:text-7xl">
+          <h1
+            className={cn(
+              'anim-fade-up mt-4 text-5xl font-medium tracking-tight sm:text-7xl',
+              titleFont,
+            )}
+          >
             {ev.title}
           </h1>
           <p className="anim-fade-up mt-3 text-sm opacity-75">{byline}</p>
@@ -182,15 +244,30 @@ function Gallery({ ev }: { ev: EventDetail }) {
               dark ? 'glass' : 'glass-light',
             )}
           >
-            <Lock className="h-3.5 w-3.5" /> Private event
+            <Lock className="h-3.5 w-3.5" style={theme ? { color: theme.accent } : undefined} />{' '}
+            Private event
             {ev.status !== 'active' && (
               <span className="ml-1 rounded-full bg-amber-400/90 px-2 py-0.5 text-[10px] font-semibold uppercase text-ink">
                 Read-only
               </span>
             )}
           </span>
+          {music && (
+            <div className="anim-fade-up mt-4">
+              <MusicButton src={music} dark={coverDark} />
+            </div>
+          )}
         </div>
       </header>
+      {hasDecor && theme!.placement === 'cover_and_grid' && (
+        <div className="pointer-events-none fixed inset-0 -z-0 opacity-25 blur-xl" aria-hidden>
+          <DecorPlayer
+            items={decor}
+            theme={{ ...theme!, overlayStrength: 0 }}
+            start={photosQ.isFetched}
+          />
+        </div>
+      )}
 
       {/* Toolbar */}
       <div
@@ -312,6 +389,11 @@ function Gallery({ ev }: { ev: EventDetail }) {
                     <CheckSquare className="h-4 w-4" /> Select
                   </ToolButton>
                 )}
+                {p['decor.manage'] && (
+                  <ToolButton dark={dark} onClick={() => setDecorOpen(true)}>
+                    <Palette className="h-4 w-4" /> <span className="hidden sm:inline">Theme</span>
+                  </ToolButton>
+                )}
                 {isTeam && (
                   <ToolButton
                     dark={dark}
@@ -334,7 +416,7 @@ function Gallery({ ev }: { ev: EventDetail }) {
       )}
 
       {/* Grid */}
-      <main className="container py-8 pb-24">
+      <main className="container relative py-8 pb-24">
         {photosQ.isLoading ? (
           <Loader2 className="mx-auto h-6 w-6 animate-spin opacity-60" />
         ) : photos.length === 0 ? (
@@ -362,7 +444,11 @@ function Gallery({ ev }: { ev: EventDetail }) {
                 <button
                   key={ph.id}
                   onClick={() => {
-                    if (!selecting) return;
+                    if (!selecting) {
+                      const idx = slides.findIndex((sl) => sl.id === ph.id);
+                      if (idx >= 0) openLightbox(slides, idx, canDownload);
+                      return;
+                    }
                     const next = new Set(selected);
                     if (isSel) next.delete(ph.id);
                     else next.add(ph.id);
@@ -430,6 +516,14 @@ function Gallery({ ev }: { ev: EventDetail }) {
           open={uploading}
           onClose={() => setUploading(false)}
           onUploaded={refresh}
+        />
+      )}
+      {decorOpen && (
+        <DecorPanel
+          eventId={ev.id}
+          albums={ev.albums.map((a) => ({ id: a.id, name: a.name }))}
+          initialAlbumId={album?.id ?? null}
+          onClose={() => setDecorOpen(false)}
         />
       )}
       {settings && (

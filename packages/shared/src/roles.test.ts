@@ -44,6 +44,13 @@ describe('permission matrix', () => {
     expect(can(studio('host'), 'member.invite')).toBe(true);
   });
 
+  it('décor: owner, staff and host manage it; guests never', () => {
+    expect(can(studio('owner'), 'decor.manage')).toBe(true);
+    expect(can(studio('studio_staff'), 'decor.manage')).toBe(true);
+    expect(can(studio('host'), 'decor.manage')).toBe(true);
+    expect(can(studio('viewer', { viewerCanDownload: true }), 'decor.manage')).toBe(false);
+  });
+
   it('viewer downloads only when allowed, never originals, never uploads/invites', () => {
     expect(can(studio('viewer'), 'photo.download')).toBe(false);
     expect(can(studio('viewer', { viewerCanDownload: true }), 'photo.download')).toBe(true);
