@@ -124,7 +124,7 @@ export function HostDashboard({ via }: { via: Via }) {
             {(['direct', 'studio'] as const).map((v) => (
               <Link
                 key={v}
-                href={v === 'direct' ? '/host' : '/host?via=studio'}
+                href={v === 'direct' ? '/demo/host' : '/demo/host?via=studio'}
                 className={cn(
                   'rounded-full px-3.5 py-1.5 transition',
                   v === via ? 'bg-ink text-ivory' : 'text-ink/60 hover:text-ink',

@@ -170,7 +170,14 @@
     "uploadOff": "Your studio hasn't turned on uploads for hosts.",
     "trash": "Trash",
     "trashNote": "Deleted photos stay here for 30 days.",
-    "inviteGuests": "Invite guests"
+    "inviteGuests": "Invite guests",
+    "emptyTitle": "Your first event starts here",
+    "emptyBody": "Create an event, upload your photos and invite just the people who were there.",
+    "createEvent": "Create event",
+    "comingSoon": "Coming soon",
+    "previewLink": "See what your event page will look like",
+    "account": "Your account",
+    "noEvents": "No events yet"
   },
   "auth": {
     "title": "Welcome to {app}",
