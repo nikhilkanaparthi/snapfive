@@ -66,7 +66,12 @@ export function PhoneInput({
     setCountry(detectCountry());
   }, [value]);
 
+  // Country names come from the browser's Intl data, which differs from the
+  // server's: build the list only after mount to avoid a hydration mismatch.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const countries = useMemo(() => {
+    if (!mounted) return { top: [], rest: [] };
     const names = new Intl.DisplayNames(['en'], { type: 'region' });
     const all = getCountries().map((c) => ({
       code: c,
@@ -76,7 +81,7 @@ export function PhoneInput({
     all.sort((a, b) => a.name.localeCompare(b.name));
     const top = PRIORITY.map((c) => all.find((x) => x.code === c)!).filter(Boolean);
     return { top, rest: all.filter((x) => !PRIORITY.includes(x.code)) };
-  }, []);
+  }, [mounted]);
 
   const emit = (c: CountryCode, n: string, t = true) => {
     const e164 = normalizeMobile(n, c) ?? '';
@@ -122,6 +127,7 @@ export function PhoneInput({
             }}
             className="absolute inset-0 cursor-pointer opacity-0"
           >
+            {!mounted && <option value={country}>{country}</option>}
             <optgroup label="Popular">
               {countries.top.map((c) => (
                 <option
