@@ -118,8 +118,8 @@ export class EventsService {
           createdAt: events.createdAt,
           clientId: events.clientId,
           clientName: clients.name,
-          photoCount: sql<number>`(select count(*)::int from photos p where p.event_id = ${events.id} and p.deleted_at is null and p.status <> 'failed')`,
-          albumCount: sql<number>`(select count(*)::int from albums a where a.event_id = ${events.id} and a.deleted_at is null)`,
+          photoCount: sql<number>`(select count(*)::int from photos p where p.event_id = "events"."id" and p.deleted_at is null and p.status <> 'failed')`,
+          albumCount: sql<number>`(select count(*)::int from albums a where a.event_id = "events"."id" and a.deleted_at is null)`,
         })
         .from(events)
         .leftJoin(clients, eq(clients.id, events.clientId))
@@ -155,7 +155,7 @@ export class EventsService {
           id: albums.id,
           name: albums.name,
           sortOrder: albums.sortOrder,
-          photoCount: sql<number>`(select count(*)::int from photos p where p.album_id = ${albums.id} and p.deleted_at is null and p.status <> 'failed')`,
+          photoCount: sql<number>`(select count(*)::int from photos p where p.album_id = "albums"."id" and p.deleted_at is null and p.status <> 'failed')`,
         })
         .from(albums)
         .where(and(eq(albums.eventId, eventId), isNull(albums.deletedAt)))

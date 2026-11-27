@@ -197,6 +197,11 @@ describe('uploads (direct to storage)', () => {
       filename: 'IMG_0001.jpg',
       bytes: 2900,
     });
+    // Album and event counts include it (regression: a correlated subquery counted 0).
+    const ev = await t.http().get(`/events/${eventId}`).set(t.as(owner)).expect(200);
+    expect(ev.body.albums.find((a: { id: string }) => a.id === albumIds[0]).photoCount).toBe(1);
+    const evs = await t.http().get(`/workspaces/${ws}/events`).set(t.as(owner)).expect(200);
+    expect(evs.body.events.find((e: { id: string }) => e.id === eventId).photoCount).toBe(1);
   });
 
   it('rejects albums from another event or tenant, bad types and oversize files', async () => {

@@ -28,7 +28,8 @@ import { DecorPanel } from '@/components/decor/decor-panel';
 import { PeoplePanel } from '@/components/people/people-panel';
 import { DownloadsPanel } from '@/components/downloads/downloads-panel';
 import { DecorPlayer, MusicButton } from '@/components/decor/decor-player';
-import { Uploader } from '@/components/events/uploader';
+import { DropOverlay, UploadDock, UploadSheet } from '@/components/uploads/upload-ui';
+import { useUploader } from '@/components/uploads/use-uploader';
 import { openLightbox } from '@/components/gallery/lightbox-pswp';
 import { PhotoTile } from '@/components/gallery/photo-tile';
 import { Logo } from '@/components/logo';
@@ -159,9 +160,29 @@ function Gallery({ ev }: { ev: EventDetail }) {
   );
 
   const refresh = useCallback(() => {
-    void qc.invalidateQueries({ queryKey: ['photos', album?.id] });
+    void qc.invalidateQueries({ queryKey: ['photos'] });
     void qc.invalidateQueries({ queryKey: ['event', ev.id] });
-  }, [qc, album?.id, ev.id]);
+  }, [qc, ev.id]);
+
+  // Upload engine lives at page level, so uploads keep going while you browse
+  // albums with the sheet minimised.
+  const canUpload = p['photo.upload'] && ev.status === 'active' && ev.albums.length > 0;
+  const up = useUploader({ eventId: ev.id, quota: ev.quota, onUploaded: refresh });
+  const [uploadAlbumId, setUploadAlbumId] = useState<string | null>(null);
+  const targetAlbumId = uploadAlbumId ?? album?.id ?? ev.albums[0]?.id ?? '';
+  const openUploads = () => {
+    setUploadAlbumId(album?.id ?? null);
+    setUploading(true);
+  };
+  const onDropFiles = useCallback(
+    (files: File[]) => {
+      if (!album) return;
+      up.addFiles(files, album.id);
+      setUploadAlbumId(album.id);
+      setUploading(true);
+    },
+    [album?.id, up.addFiles],
+  );
 
   const del = useMutation({
     mutationFn: (ids: string[]) =>
@@ -386,7 +407,7 @@ function Gallery({ ev }: { ev: EventDetail }) {
             ) : (
               <>
                 {p['photo.upload'] && album && ev.status === 'active' && (
-                  <Button variant="gold" size="sm" onClick={() => setUploading(true)}>
+                  <Button variant="gold" size="sm" onClick={openUploads}>
                     <Upload className="h-4 w-4" /> Upload
                   </Button>
                 )}
@@ -464,7 +485,7 @@ function Gallery({ ev }: { ev: EventDetail }) {
             <ImagePlus className="mx-auto h-8 w-8 opacity-50" />
             <p className="mt-4 font-display text-2xl">No photos in “{album?.name}” yet</p>
             {p['photo.upload'] ? (
-              <Button variant="gold" className="mt-6" onClick={() => setUploading(true)}>
+              <Button variant="gold" className="mt-6" onClick={openUploads}>
                 <Upload className="h-4 w-4" /> Upload photos
               </Button>
             ) : (
@@ -543,16 +564,22 @@ function Gallery({ ev }: { ev: EventDetail }) {
         )}
       </main>
 
-      {album && p['photo.upload'] && (
-        <Uploader
-          eventId={ev.id}
-          albumId={album.id}
-          albumName={album.name}
-          open={uploading}
-          onClose={() => setUploading(false)}
-          onUploaded={refresh}
+      {canUpload && album && <DropOverlay albumName={album.name} onDrop={onDropFiles} />}
+      {canUpload && uploading && (
+        <UploadSheet
+          up={up}
+          albums={ev.albums.map((a) => ({ id: a.id, name: a.name }))}
+          albumId={targetAlbumId}
+          onAlbumChange={setUploadAlbumId}
+          onMinimize={() => setUploading(false)}
+          storageNote={
+            ev.quota
+              ? `${formatBytes(Math.max(0, ev.quota.limitBytes - ev.quota.usedBytes))} free of ${formatBytes(ev.quota.limitBytes)} on your plan`
+              : null
+          }
         />
       )}
+      {!uploading && <UploadDock up={up} onExpand={() => setUploading(true)} />}
       {downloadsOpen && (
         <DownloadsPanel
           eventId={ev.id}
