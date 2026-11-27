@@ -10,6 +10,7 @@ import {
   sql,
   subscriptions,
   themeMedia,
+  themes,
   albums,
   zipExports,
   rowsOf,
@@ -55,7 +56,7 @@ export interface LifecycleReport {
  *  1. reminders 30/7/1 days before a plan ends (once each)
  *  2. events move forward only: active → grace (read-only) → archived
  *     (owner-only) → deleted (purged). Paying is the only way back.
- *  3. 30-day trash purge (objects first, then rows)
+ *  3. 30-day trash purge (objects first, then rows) — see purgeTrash
  *  4. expired ZIP parts removed; abandoned uploads (>24h) closed out
  */
 export async function runLifecycle(
@@ -184,63 +185,11 @@ export async function runLifecycle(
   }
 
   // ---- 3. trash purge (objects first, then rows) ----------------------------
-  const cutoff = new Date(now.getTime() - TRASH_RETENTION_DAYS * DAY);
-  const oldEvents = await db
-    .select({ id: events.id, ws: events.workspaceId })
-    .from(events)
-    .where(and(isNotNull(events.deletedAt), lt(events.deletedAt, cutoff)));
-  for (const e of oldEvents) {
-    await store.deleteMany(await store.listPrefix(`tenants/${e.ws}/events/${e.id}/`));
-    await db.execute(sql`select app.purge_event(${e.id}::uuid)`);
-    report.purgedEvents++;
-  }
-  const oldAlbums = await db
-    .select({ id: albums.id })
-    .from(albums)
-    .where(and(isNotNull(albums.deletedAt), lt(albums.deletedAt, cutoff)));
-  for (const a of oldAlbums) {
-    const ph = await db.select().from(photos).where(eq(photos.albumId, a.id));
-    await store.deleteMany(ph.flatMap((p) => photoKeys(p)));
-    await db.execute(sql`select app.purge_album(${a.id}::uuid)`);
-    report.purgedAlbums++;
-  }
-  const oldPhotos = await db
-    .select()
-    .from(photos)
-    .where(and(isNotNull(photos.deletedAt), lt(photos.deletedAt, cutoff)));
-  if (oldPhotos.length) {
-    await store.deleteMany(oldPhotos.flatMap((p) => photoKeys(p)));
-    await db.execute(
-      sql`select app.purge_photos(${`{${oldPhotos.map((p) => p.id).join(',')}}`}::uuid[])`,
-    );
-    report.purgedPhotos += oldPhotos.length;
-  }
-  const oldDecor = await db
-    .select()
-    .from(themeMedia)
-    .where(
-      and(isNotNull(themeMedia.deletedAt), lt(themeMedia.deletedAt, new Date(now.getTime() - DAY))),
-    );
-  if (oldDecor.length) {
-    await store.deleteMany(
-      oldDecor.flatMap((m) => {
-        const k = (key: string, ext: string) =>
-          objectKey(m.workspaceId, m.eventId, 'decor', key, ext);
-        return [
-          k(m.objectKey, ''),
-          k(m.objectKey, '.webp'),
-          k(m.objectKey, '_1080.mp4'),
-          k(m.objectKey, '_720.mp4'),
-          k(m.objectKey, '.m4a'),
-          ...(m.posterKey ? [k(m.posterKey, '.webp')] : []),
-        ];
-      }),
-    );
-    await db.execute(
-      sql`select app.purge_decor(${`{${oldDecor.map((m) => m.id).join(',')}}`}::uuid[])`,
-    );
-    report.purgedDecor += oldDecor.length;
-  }
+  const purged = await purgeTrash(db, store, now);
+  report.purgedEvents += purged.events;
+  report.purgedAlbums += purged.albums;
+  report.purgedPhotos += purged.photos;
+  report.purgedDecor += purged.decor;
 
   // ---- 4. expired ZIPs & abandoned uploads ----------------------------------
   const zips = await db
@@ -266,6 +215,122 @@ export async function runLifecycle(
     report.abandonedUploads++;
   }
   return report;
+}
+
+export interface PurgeReport {
+  events: number;
+  albums: number;
+  photos: number;
+  decor: number;
+}
+
+/**
+ * Hard-delete everything whose trash time is up: storage objects FIRST, then
+ * rows, so a failure never leaves untracked files behind (the next run retries).
+ * Runs daily inside runLifecycle and on demand after an owner's "Delete
+ * forever" / "Empty trash", which simply backdates deleted_at past the cutoff.
+ */
+export async function purgeTrash(db: Db, store: Store, now = new Date()): Promise<PurgeReport> {
+  const out: PurgeReport = { events: 0, albums: 0, photos: 0, decor: 0 };
+  const cutoff = new Date(now.getTime() - TRASH_RETENTION_DAYS * DAY);
+
+  const oldEvents = await db
+    .select({ id: events.id, ws: events.workspaceId })
+    .from(events)
+    .where(and(isNotNull(events.deletedAt), lt(events.deletedAt, cutoff)));
+  for (const e of oldEvents) {
+    // Everything for the event (originals, web, thumbs, décor, ZIPs) lives under this prefix.
+    await store.deleteMany(await store.listPrefix(`tenants/${e.ws}/events/${e.id}/`));
+    await db.execute(sql`select app.purge_event(${e.id}::uuid)`);
+    out.events++;
+  }
+
+  const oldAlbums = await db
+    .select({ id: albums.id })
+    .from(albums)
+    .where(and(isNotNull(albums.deletedAt), lt(albums.deletedAt, cutoff)));
+  for (const a of oldAlbums) {
+    const ph = await db.select().from(photos).where(eq(photos.albumId, a.id));
+    const decor = await db
+      .select({ m: themeMedia })
+      .from(themeMedia)
+      .innerJoin(themes, eq(themes.id, themeMedia.themeId))
+      .where(eq(themes.albumId, a.id));
+    const zips = await db.select().from(zipExports).where(eq(zipExports.albumId, a.id));
+    await store.deleteMany([
+      ...ph.flatMap((p) => photoKeys(p)),
+      ...decor.flatMap(({ m }) => decorKeys(m)),
+      ...zips.flatMap((z) => (z.parts ?? []).map((p) => p.key)),
+    ]);
+    await db.execute(sql`select app.purge_album(${a.id}::uuid)`);
+    out.albums++;
+  }
+
+  const oldPhotos = await db
+    .select()
+    .from(photos)
+    .where(and(isNotNull(photos.deletedAt), lt(photos.deletedAt, cutoff)));
+  if (oldPhotos.length) {
+    const ids = `{${oldPhotos.map((p) => p.id).join(',')}}`;
+    // A ready ZIP that contains a purged photo must not outlive it.
+    const zips = await db
+      .select()
+      .from(zipExports)
+      .where(
+        and(
+          inArray(zipExports.status, ['queued', 'building', 'ready']),
+          sql`${zipExports.photoIds} && ${ids}::uuid[]`,
+        ),
+      );
+    await store.deleteMany([
+      ...oldPhotos.flatMap((p) => photoKeys(p)),
+      ...zips.flatMap((z) => (z.parts ?? []).map((p) => p.key)),
+    ]);
+    if (zips.length)
+      await db
+        .update(zipExports)
+        .set({ status: 'expired' })
+        .where(
+          inArray(
+            zipExports.id,
+            zips.map((z) => z.id),
+          ),
+        );
+    await db.execute(sql`select app.purge_photos(${ids}::uuid[])`);
+    out.photos += oldPhotos.length;
+  }
+
+  const oldDecor = await db
+    .select()
+    .from(themeMedia)
+    .where(
+      and(isNotNull(themeMedia.deletedAt), lt(themeMedia.deletedAt, new Date(now.getTime() - DAY))),
+    );
+  if (oldDecor.length) {
+    await store.deleteMany(oldDecor.flatMap((m) => decorKeys(m)));
+    await db.execute(
+      sql`select app.purge_decor(${`{${oldDecor.map((m) => m.id).join(',')}}`}::uuid[])`,
+    );
+    out.decor += oldDecor.length;
+  }
+  return out;
+}
+
+function decorKeys(m: {
+  workspaceId: string;
+  eventId: string;
+  objectKey: string;
+  posterKey: string | null;
+}) {
+  const k = (key: string, ext: string) => objectKey(m.workspaceId, m.eventId, 'decor', key, ext);
+  return [
+    k(m.objectKey, ''),
+    k(m.objectKey, '.webp'),
+    k(m.objectKey, '_1080.mp4'),
+    k(m.objectKey, '_720.mp4'),
+    k(m.objectKey, '.m4a'),
+    ...(m.posterKey ? [k(m.posterKey, '.webp')] : []),
+  ];
 }
 
 function photoKeys(p: { workspaceId: string; eventId: string; objectKey: string }) {

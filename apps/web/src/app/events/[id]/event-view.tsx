@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RequireAuth } from '@/components/auth/require-auth';
 import { EventBackground } from '@/components/backgrounds/event-background';
 import { DecorPanel } from '@/components/decor/decor-panel';
@@ -170,23 +170,60 @@ function Gallery({ ev }: { ev: EventDetail }) {
   const up = useUploader({ eventId: ev.id, quota: ev.quota, onUploaded: refresh });
   const [uploadAlbumId, setUploadAlbumId] = useState<string | null>(null);
   const targetAlbumId = uploadAlbumId ?? album?.id ?? ev.albums[0]?.id ?? '';
+  // A new round of uploads starts with an empty list, not the last batch's photos.
+  // Reads the latest uploader state via a ref, so the memoised drop handler
+  // below never acts on a stale copy.
+  const upRef = useRef(up);
+  upRef.current = up;
+  const startFresh = useCallback(() => {
+    const u = upRef.current;
+    if (!u.totals.uploading && !u.totals.paused && !u.totals.failed) u.clearFinished();
+  }, []);
   const openUploads = () => {
+    startFresh();
     setUploadAlbumId(album?.id ?? null);
     setUploading(true);
   };
+  // When a batch lands with no failures: show the success message briefly,
+  // close the sheet, then let the corner pill fade. Failures stay on screen
+  // so they can be retried. Adding more files cancels the countdown.
+  const batchDone =
+    up.totals.count > 0 &&
+    !up.totals.uploading &&
+    !up.totals.paused &&
+    up.totals.failed === 0 &&
+    up.totals.done === up.totals.count;
+  const clearFinished = up.clearFinished;
+  useEffect(() => {
+    if (!batchDone) return;
+    const close = setTimeout(() => setUploading(false), 2500);
+    const clear = setTimeout(clearFinished, 5500);
+    return () => {
+      clearTimeout(close);
+      clearTimeout(clear);
+    };
+    // Deliberately keyed on batchDone only: one countdown per finished batch.
+  }, [batchDone]);
   const onDropFiles = useCallback(
     (files: File[]) => {
       if (!album) return;
+      startFresh();
       up.addFiles(files, album.id);
       setUploadAlbumId(album.id);
       setUploading(true);
     },
-    [album?.id, up.addFiles],
+    [album?.id, up.addFiles, startFresh],
   );
 
   const del = useMutation({
-    mutationFn: (ids: string[]) =>
-      api(`/events/${ev.id}/photos/delete`, { method: 'POST', body: { ids } }),
+    // The API takes up to 500 ids per call; big "select all" deletes go in batches.
+    mutationFn: async (ids: string[]) => {
+      for (let i = 0; i < ids.length; i += 500)
+        await api(`/events/${ev.id}/photos/delete`, {
+          method: 'POST',
+          body: { ids: ids.slice(i, i + 500) },
+        });
+    },
     onSuccess: () => {
       setSelected(new Set());
       setSelecting(false);
@@ -194,6 +231,34 @@ function Gallery({ ev }: { ev: EventDetail }) {
     },
     onError: (e) => setActionError(e instanceof ApiError ? e.message : (e as Error).message),
   });
+  const confirmDelete = (ids: string[]) => {
+    const what = ids.length === 1 ? 'this photo' : `${ids.length} photos`;
+    if (
+      window.confirm(
+        `Move ${what} to trash? The space is freed right away, and you can restore from Trash for 30 days.`,
+      )
+    )
+      del.mutate(ids);
+  };
+  // Select every photo in the album, loading any pages not fetched yet.
+  const [selectingAll, setSelectingAll] = useState(false);
+  const allSelected = photos.length > 0 && !photosQ.hasNextPage && selected.size === photos.length;
+  const toggleSelectAll = async () => {
+    if (allSelected) return setSelected(new Set());
+    setSelectingAll(true);
+    try {
+      let pages = photosQ.data?.pages ?? [];
+      let more = photosQ.hasNextPage;
+      while (more) {
+        const r = await photosQ.fetchNextPage();
+        pages = r.data?.pages ?? pages;
+        more = r.hasNextPage && !r.isError; // stop on a failed page, don't spin
+      }
+      setSelected(new Set(pages.flatMap((pg) => pg.photos.map((x) => x.id))));
+    } finally {
+      setSelectingAll(false);
+    }
+  };
   const addAlbum = useMutation({
     mutationFn: (name: string) =>
       api<{ id: string }>(`/events/${ev.id}/albums`, { method: 'POST', body: { name } }),
@@ -376,6 +441,18 @@ function Gallery({ ev }: { ev: EventDetail }) {
                 <span className="text-sm opacity-70">{selected.size} selected</span>
                 <ToolButton
                   dark={dark}
+                  onClick={() => void toggleSelectAll()}
+                  disabled={selectingAll}
+                >
+                  {selectingAll ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckSquare className="h-4 w-4" />
+                  )}{' '}
+                  {allSelected ? 'Clear' : 'Select all'}
+                </ToolButton>
+                <ToolButton
+                  dark={dark}
                   onClick={() => {
                     setSelecting(false);
                     setSelected(new Set());
@@ -387,14 +464,7 @@ function Gallery({ ev }: { ev: EventDetail }) {
                   dark={dark}
                   danger
                   disabled={!selected.size || del.isPending}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        `Move ${selected.size} photo(s) to trash? You can restore them for 30 days.`,
-                      )
-                    )
-                      del.mutate([...selected]);
-                  }}
+                  onClick={() => confirmDelete([...selected])}
                 >
                   {del.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -502,7 +572,12 @@ function Gallery({ ev }: { ev: EventDetail }) {
                   onClick={() => {
                     if (!selecting) {
                       const idx = slides.findIndex((sl) => sl.id === ph.id);
-                      if (idx >= 0) openLightbox(slides, idx, canDownload);
+                      if (idx >= 0)
+                        openLightbox(slides, idx, {
+                          canDownload,
+                          // Owner only; the API and the database enforce it too.
+                          onDelete: p['content.delete'] ? (pid) => confirmDelete([pid]) : undefined,
+                        });
                       return;
                     }
                     const next = new Set(selected);

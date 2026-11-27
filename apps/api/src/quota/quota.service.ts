@@ -42,13 +42,18 @@ export class QuotaService {
     return { usedBytes: Number(row?.b ?? 0), limitBytes: await this.limitBytes(tx, workspaceId) };
   }
 
+  /** Per-workspace transaction lock shared by uploads and restores. */
+  async lock(tx: AppTx, workspaceId: string) {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${workspaceId}, 42))`);
+  }
+
   /**
    * Reserve `bytes` for an upload. Takes a per-workspace transaction lock so
    * concurrent uploads cannot both squeeze under the limit. Call inside the
    * same transaction that inserts the pending photo row.
    */
   async reserve(tx: AppTx, workspaceId: string, bytes: number) {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${workspaceId}, 42))`);
+    await this.lock(tx, workspaceId);
     const { usedBytes, limitBytes } = await this.info(tx, workspaceId);
     if (usedBytes + bytes > limitBytes) {
       throw new HttpException(

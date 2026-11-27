@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -24,6 +26,7 @@ import {
   ACTIONS,
   can,
   EVENT_TYPE_CONFIG,
+  TRASH_RETENTION_DAYS,
   type Action,
   type CreateEventInput,
   type UpdateEventInput,
@@ -31,9 +34,20 @@ import {
 import { randomUUID } from 'node:crypto';
 import { DbService } from '../db/db.module';
 import { PermissionService, UUID_RE, type EventAccess } from '../permissions/permission.service';
+import { QueueService, QUEUES } from '../queue/queue.service';
 import { QuotaService } from '../quota/quota.service';
 
 const TEAM = new Set(['owner', 'studio_staff']);
+
+/** Items deleted more recently than this are still in Trash (restorable). */
+const TRASH_WINDOW = sql`now() - make_interval(days => ${TRASH_RETENTION_DAYS})`;
+
+function quotaError(message: string, q: { usedBytes: number; limitBytes: number }) {
+  return new HttpException(
+    { statusCode: 413, code: 'quota_exceeded', message, ...q },
+    HttpStatus.PAYLOAD_TOO_LARGE,
+  );
+}
 
 export function permissionsFor(access: EventAccess): Record<Action, boolean> {
   const ctx = {
@@ -51,6 +65,7 @@ export class EventsService {
     private readonly db: DbService,
     private readonly permissions: PermissionService,
     private readonly quota: QuotaService,
+    private readonly queue: QueueService,
   ) {}
 
   async create(userId: string, workspaceId: string, input: CreateEventInput) {
@@ -289,7 +304,7 @@ export class EventsService {
   async trash(userId: string, workspaceId: string) {
     await this.permissions.assertWorkspace(userId, workspaceId, ['owner']);
     return this.db.asUser(userId, async (tx) => {
-      const since = sql`now() - interval '30 days'`;
+      const since = TRASH_WINDOW;
       const ev = await tx
         .select({
           id: events.id,
@@ -356,6 +371,10 @@ export class EventsService {
     if (!ids.every((i) => UUID_RE.test(i))) throw new NotFoundException();
     return this.db.asUser(userId, async (tx) => {
       const table = kind === 'event' ? events : kind === 'album' ? albums : photos;
+      // Trashed items don't count toward storage, so bringing them back must
+      // fit the plan. The per-workspace lock serialises this with uploads.
+      await this.quota.lock(tx, workspaceId);
+      const before = await this.quota.info(tx, workspaceId);
       const restored = await tx
         .update(table)
         .set({ deletedAt: null })
@@ -363,10 +382,19 @@ export class EventsService {
           and(
             eq(table.workspaceId, workspaceId),
             isNotNull(table.deletedAt),
+            // Items past the window (or marked "delete forever") are gone for good.
+            sql`${table.deletedAt} > ${TRASH_WINDOW}`,
             inArray(table.id, ids),
           ),
         )
         .returning({ id: table.id });
+      const after = await this.quota.info(tx, workspaceId);
+      if (after.usedBytes > before.usedBytes && after.usedBytes > after.limitBytes)
+        // Throwing rolls the whole transaction back: nothing is restored.
+        throw quotaError(
+          'Not enough storage to restore this. Free up space or upgrade your plan.',
+          after,
+        );
       if (restored.length) {
         await tx.insert(auditLog).values({
           workspaceId,
@@ -378,5 +406,55 @@ export class EventsService {
       }
       return { restored: restored.length };
     });
+  }
+
+  /**
+   * "Delete forever" (owner, step-up at the route). Backdates deleted_at past
+   * the trash window, which (a) removes the items from Trash and makes them
+   * unrestorable at once and (b) hands them to the worker's purge, which deletes
+   * the storage objects first and then the rows. If the on-demand job never
+   * runs, the daily lifecycle purge picks the same items up.
+   * The soft-delete trigger independently allows only the owner to do this.
+   */
+  async purge(
+    userId: string,
+    workspaceId: string,
+    target: { kind: 'event' | 'album' | 'photo'; ids: string[] } | 'all',
+  ) {
+    await this.permissions.assertWorkspace(userId, workspaceId, ['owner']);
+    if (target !== 'all' && !target.ids.every((i) => UUID_RE.test(i)))
+      throw new NotFoundException();
+    const kinds = target === 'all' ? (['event', 'album', 'photo'] as const) : [target.kind];
+    const counts = await this.db.asUser(userId, async (tx) => {
+      const out = { events: 0, albums: 0, photos: 0 };
+      for (const kind of kinds) {
+        const table = kind === 'event' ? events : kind === 'album' ? albums : photos;
+        const rows = await tx
+          .update(table)
+          .set({ deletedAt: sql`now() - make_interval(days => ${TRASH_RETENTION_DAYS + 1})` })
+          .where(
+            and(
+              eq(table.workspaceId, workspaceId),
+              isNotNull(table.deletedAt),
+              sql`${table.deletedAt} > ${TRASH_WINDOW}`,
+              ...(target === 'all' ? [] : [inArray(table.id, target.ids)]),
+            ),
+          )
+          .returning({ id: table.id });
+        if (!rows.length) continue;
+        out[`${kind}s`] = rows.length;
+        await tx.insert(auditLog).values({
+          workspaceId,
+          actorUserId: userId,
+          action: `${kind}.purge`,
+          entityType: kind,
+          meta: { ids: rows.map((r) => r.id), emptyTrash: target === 'all' },
+        });
+      }
+      return out;
+    });
+    if (counts.events + counts.albums + counts.photos > 0)
+      await this.queue.add(QUEUES.trashPurge, 'purge', { workspaceId });
+    return counts;
   }
 }

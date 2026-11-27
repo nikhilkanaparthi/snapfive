@@ -8,6 +8,7 @@ export const QUEUES = {
   decorProcess: 'decor-process',
   zipBuild: 'zip-build',
   lifecycle: 'lifecycle',
+  trashPurge: 'trash-purge',
   notify: 'notify',
 } as const;
 

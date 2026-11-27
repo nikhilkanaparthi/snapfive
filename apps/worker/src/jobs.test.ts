@@ -14,7 +14,7 @@ import {
 } from '@snap5/db';
 import { inflateRawSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { runLifecycle } from './jobs/lifecycle.job';
+import { purgeTrash, runLifecycle } from './jobs/lifecycle.job';
 import { runZipJob } from './jobs/zip.job';
 import type { NotifyJob } from './notify';
 import { objectKey } from './storage';
@@ -205,6 +205,86 @@ describe('lifecycle job', () => {
     );
     expect((await db.select().from(photos).where(eq(photos.id, PP)))[0]!.status).toBe('failed');
     expect(store.aborted).toContain('up-1');
+  });
+
+  it('purgeTrash: a trashed album takes its décor and ZIP files with it', async () => {
+    const EV5 = id(230),
+      ALB5 = id(330),
+      TH = id(500),
+      PA = id(430);
+    await exec(`insert into events (id, workspace_id, type, title, created_by) values ('${EV5}','${WS}','custom','D','${OWNER}');
+      insert into albums (id, event_id, workspace_id, name) values ('${ALB5}','${EV5}','${WS}','Album');
+      insert into photos (id, workspace_id, event_id, album_id, original_bytes, uploaded_by, status) values ('${PA}','${WS}','${EV5}','${ALB5}',5,'${OWNER}','ready');
+      insert into themes (id, workspace_id, event_id, album_id) values ('${TH}','${WS}','${EV5}','${ALB5}');
+      insert into theme_media (workspace_id, event_id, theme_id, kind, bytes, uploaded_by, status) values ('${WS}','${EV5}','${TH}','image',5,'${OWNER}','ready');`);
+    const [z] = await db
+      .insert(zipExports)
+      .values({
+        workspaceId: WS,
+        eventId: EV5,
+        albumId: ALB5,
+        requestedBy: GUEST,
+        quality: 'web',
+        photoIds: [PA],
+        status: 'ready',
+        parts: [{ key: 'album-zip', bytes: 1, count: 1 }],
+        expiresAt: new Date(Date.now() + DAY),
+      })
+      .returning();
+    const [m] = await exec(`select object_key from theme_media where theme_id = '${TH}'`).then(
+      (r) => (r as { rows: { object_key: string }[] }[])[0]!.rows,
+    );
+    const decorKey = objectKey(WS, EV5, 'decor', m!.object_key, '.webp');
+    store.objects.set(decorKey, Buffer.from('d'));
+    store.objects.set('album-zip', Buffer.from('z'));
+    // "Delete forever" = deleted_at backdated past the window (as the owner).
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${OWNER}, true)`);
+      await tx.execute(
+        sql`update albums set deleted_at = now() - interval '31 days' where id = ${ALB5}`,
+      );
+    });
+    const r = await asWorker((tx) => purgeTrash(tx, store));
+    expect(r.albums).toBe(1);
+    expect(store.objects.has(decorKey)).toBe(false);
+    expect(store.objects.has('album-zip')).toBe(false);
+    expect(await db.select().from(zipExports).where(eq(zipExports.id, z!.id))).toEqual([]);
+    expect(await db.select().from(photos).where(eq(photos.id, PA))).toEqual([]);
+  });
+
+  it('purgeTrash: a ready ZIP containing a purged photo is removed with it', async () => {
+    const PZ = id(440);
+    const EV6 = id(240),
+      ALB6 = id(340);
+    await exec(`insert into events (id, workspace_id, type, title, created_by) values ('${EV6}','${WS}','custom','Z2','${OWNER}');
+      insert into albums (id, event_id, workspace_id, name) values ('${ALB6}','${EV6}','${WS}','A');
+      insert into photos (id, workspace_id, event_id, album_id, original_bytes, uploaded_by, status) values ('${PZ}','${WS}','${EV6}','${ALB6}',5,'${OWNER}','ready');`);
+    const [z] = await db
+      .insert(zipExports)
+      .values({
+        workspaceId: WS,
+        eventId: EV6,
+        requestedBy: GUEST,
+        quality: 'web',
+        photoIds: [PZ],
+        status: 'ready',
+        parts: [{ key: 'photo-zip', bytes: 1, count: 1 }],
+        expiresAt: new Date(Date.now() + DAY),
+      })
+      .returning();
+    store.objects.set('photo-zip', Buffer.from('z'));
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${OWNER}, true)`);
+      await tx.execute(
+        sql`update photos set deleted_at = now() - interval '31 days' where id = ${PZ}`,
+      );
+    });
+    const r = await asWorker((tx) => purgeTrash(tx, store));
+    expect(r.photos).toBe(1);
+    expect(store.objects.has('photo-zip')).toBe(false);
+    expect((await db.select().from(zipExports).where(eq(zipExports.id, z!.id)))[0]!.status).toBe(
+      'expired',
+    );
   });
 
   it('cleans up', async () => {

@@ -23,6 +23,7 @@ import { ZodPipe } from '../common/zod.pipe';
 import { PhotosService } from '../uploads/photos.service';
 import { EventsService } from './events.service';
 
+/** Restore and delete-forever both target one kind of trashed item. */
 const restoreSchema = z
   .object({ kind: z.enum(['event', 'album', 'photo']), ids: idListSchema.shape.ids })
   .strict();
@@ -194,5 +195,20 @@ export class EventsController {
     @Body(new ZodPipe(restoreSchema)) b: z.infer<typeof restoreSchema>,
   ) {
     return this.events.restore(s.userId, ws, b.kind, b.ids);
+  }
+  /** Delete forever: owner + recent sign-in. Files are removed by the worker. */
+  @RequireRecentAuth()
+  @Post('workspaces/:ws/trash/purge')
+  purge(
+    @CurrentSession() s: Session,
+    @Param('ws') ws: string,
+    @Body(new ZodPipe(restoreSchema)) b: z.infer<typeof restoreSchema>,
+  ) {
+    return this.events.purge(s.userId, ws, b);
+  }
+  @RequireRecentAuth()
+  @Post('workspaces/:ws/trash/empty')
+  emptyTrash(@CurrentSession() s: Session, @Param('ws') ws: string) {
+    return this.events.purge(s.userId, ws, 'all');
   }
 }

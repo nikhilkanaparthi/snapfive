@@ -178,6 +178,7 @@ export function UploadSheet({
   const folderRef = useRef<HTMLInputElement>(null);
   const [showRejected, setShowRejected] = useState(false);
   const { totals } = up;
+  const allDone = totals.count > 0 && !totals.uploading && !totals.paused && totals.failed === 0;
   const albumName = (id: string) => albums.find((a) => a.id === id)?.name ?? '';
   const pick = (list: FileList | null) => {
     if (list?.length) up.addFiles(Array.from(list), albumId);
@@ -336,6 +337,24 @@ export function UploadSheet({
                 <CloudOff className="h-4 w-4" /> You’re offline — uploads will resume automatically
                 when you’re back.
               </p>
+            )}
+            {allDone && (
+              <div
+                role="status"
+                className="mb-4 flex items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-emerald-900 [animation:fade-up_.3s_ease-out]"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
+                  <Check className="h-5 w-5" />
+                </span>
+                <span>
+                  <span className="block font-medium">
+                    {totals.done === 1 ? 'Photo uploaded' : `All ${totals.done} photos uploaded`}
+                  </span>
+                  <span className="block text-sm text-emerald-900/70">
+                    They’ll appear in the album in a moment.
+                  </span>
+                </span>
+              </div>
             )}
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium">
@@ -512,7 +531,9 @@ export function UploadDock({ up, onExpand }: { up: Uploader; onExpand: () => voi
           {finished
             ? totals.failed
               ? `${totals.failed} failed — tap to retry`
-              : `${totals.done} photos uploaded`
+              : totals.done === 1
+                ? 'Photo uploaded'
+                : `${totals.done} photos uploaded`
             : totals.paused
               ? 'Uploads paused'
               : `Uploading ${totals.done + 1} of ${totals.count - totals.failed}`}

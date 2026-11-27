@@ -4,7 +4,7 @@ import { Queue, Worker, type Job } from 'bullmq';
 import { loadWorkerEnv } from './env';
 import { markDecorFailed, runDecorJob, type DecorJobData } from './jobs/decor.job';
 import { markPhotoFailed, runImageJob, type ImageJobData } from './jobs/image.job';
-import { runLifecycle } from './jobs/lifecycle.job';
+import { purgeTrash, runLifecycle } from './jobs/lifecycle.job';
 import { runZipJob, type ZipJobData } from './jobs/zip.job';
 import { deliver, type NotifyJob } from './notify';
 import { QUEUES } from './queues';
@@ -75,6 +75,17 @@ const workers = [
     },
     { connection, concurrency: 1 },
   ).on('failed', (_job, err) => console.error(`[lifecycle] failed: ${err.message}`)),
+  // On-demand purge after an owner's "Delete forever" / "Empty trash". If it
+  // fails for good, the daily lifecycle run purges the same items anyway.
+  new Worker(
+    QUEUES.trashPurge,
+    async () => {
+      const report = await purgeTrash(db, store);
+      console.log('[trash-purge]', JSON.stringify(report));
+      return report;
+    },
+    { connection, concurrency: 1 },
+  ).on('failed', (_job, err) => console.error(`[trash-purge] failed: ${err.message}`)),
 ];
 
 // Daily at 03:00 IST (21:30 UTC). A fixed scheduler id keeps one schedule.
