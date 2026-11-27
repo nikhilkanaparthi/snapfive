@@ -138,6 +138,9 @@ importers:
       firebase:
         specifier: ^11.1.0
         version: 11.10.0
+      libphonenumber-js:
+        specifier: ^1.11.17
+        version: 1.13.17
       lucide-react:
         specifier: ^0.468.0
         version: 0.468.0(react@19.0.0)
@@ -273,6 +276,9 @@ importers:
 
   packages/shared:
     dependencies:
+      libphonenumber-js:
+        specifier: ^1.11.17
+        version: 1.13.17
       zod:
         specifier: ^3.24.1
         version: 3.25.76
@@ -4106,6 +4112,9 @@ packages:
   libheif-js@1.23.5:
     resolution: {integrity: sha512-umXZPthnWZtF3iG/5mQG+AZ2V6i0UeYpo3z2CkggTEgL8dKmIIwJT6TDuAMuabXa1yTW8uJ1ZAgR+CxNTklYYw==}
     engines: {node: '>=8.0.0'}
+
+  libphonenumber-js@1.13.17:
+    resolution: {integrity: sha512-V92dxRHhYTsHF5B6IjR8rtKW6qL7xKuERPFFqZt7XQl8A+NikbwEzjhxGpM+R6JnWjaL7/wokWSdTG/eyYAscQ==}
 
   libsodium-wrappers@0.7.16:
     resolution: {integrity: sha512-Gtr/WBx4dKjvRL1pvfwZqu7gO6AfrQ0u9vFL+kXihtHf6NfkROR8pjYWn98MFDI3jN19Ii1ZUfPR9afGiPyfHg==}
@@ -10210,6 +10219,8 @@ snapshots:
       type-check: 0.4.0
 
   libheif-js@1.23.5: {}
+
+  libphonenumber-js@1.13.17: {}
 
   libsodium-wrappers@0.7.16:
     dependencies:

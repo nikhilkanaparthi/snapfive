@@ -11,6 +11,7 @@ import { useAuth, useMe } from '@/components/auth/auth-provider';
 import { EventBackground } from '@/components/backgrounds/event-background';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { api, ApiError, type WorkspaceSummary } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -43,7 +44,8 @@ export function OnboardingFlow() {
   );
   const [created, setCreated] = useState<WorkspaceSummary | null>(null);
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('+91');
+  // E.164 once the number is valid for the chosen country, otherwise ''.
+  const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
   const [touched, setTouched] = useState(false);
   const ns = useTranslations(kind ?? 'personal');
@@ -56,7 +58,7 @@ export function OnboardingFlow() {
 
   // Prefill from the verified identity.
   useEffect(() => {
-    if (user?.phoneNumber) setPhone((p) => (p === '+91' ? user.phoneNumber! : p));
+    if (user?.phoneNumber) setPhone((p) => p || user.phoneNumber!);
     if (user?.displayName && kind === 'personal') setName((n) => n || user.displayName!);
   }, [user, kind]);
 
@@ -77,7 +79,7 @@ export function OnboardingFlow() {
   const payload = {
     type: kind,
     name: name.trim(),
-    phone: phone.replace(/[\s-]/g, ''),
+    phone,
     ...(kind === 'studio' && city.trim() ? { city: city.trim() } : {}),
   };
   const parsed = createWorkspaceSchema.safeParse(payload);
@@ -184,14 +186,14 @@ export function OnboardingFlow() {
                       error={fieldError('name')}
                       placeholder={kind === 'studio' ? 'Lumen Studio' : 'Asha Menon'}
                     />
-                    <Field
-                      label={t('phone')}
-                      value={phone}
-                      onChange={setPhone}
-                      inputMode="tel"
-                      placeholder="+91 98765 43210"
-                      error={fieldError('phone')}
-                    />
+                    <div>
+                      <PhoneInput
+                        label={t('phone')}
+                        value={user?.phoneNumber ?? undefined}
+                        onChange={(v) => setPhone(v.e164)}
+                        invalid={touched && !phone}
+                      />
+                    </div>
                     {kind === 'studio' && (
                       <Field
                         label={t('city')}

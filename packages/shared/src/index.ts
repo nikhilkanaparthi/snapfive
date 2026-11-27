@@ -4,3 +4,4 @@ export * from './event-types';
 export * from './plans';
 export * from './schemas';
 export * from './decor';
+export * from './phone';

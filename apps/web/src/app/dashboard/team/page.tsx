@@ -18,6 +18,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { api, ApiError, type CreatedInvite, type Team } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useStudio } from '../shell';
@@ -161,7 +162,8 @@ function InviteCard({ workspaceId, studio }: { workspaceId: string; studio: stri
   const t = useTranslations('team');
   const qc = useQueryClient();
   const [mode, setMode] = useState<'phone' | 'email'>('phone');
-  const [value, setValue] = useState('+91');
+  const [value, setValue] = useState(''); // phone: E.164 once valid
+  const [inputKey, setInputKey] = useState(0);
   const [result, setResult] = useState<CreatedInvite | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -171,7 +173,8 @@ function InviteCard({ workspaceId, studio }: { workspaceId: string; studio: stri
       api<CreatedInvite>(`/workspaces/${workspaceId}/staff-invites`, { method: 'POST', body }),
     onSuccess: (r) => {
       setResult(r);
-      setValue(mode === 'phone' ? '+91' : '');
+      setValue('');
+      setInputKey((k) => k + 1);
       qc.invalidateQueries({ queryKey: ['team', workspaceId] });
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : (e as Error).message),
@@ -179,8 +182,9 @@ function InviteCard({ workspaceId, studio }: { workspaceId: string; studio: stri
 
   function submit() {
     setError(null);
-    const raw = mode === 'phone' ? value.replace(/[\s-]/g, '') : value;
-    const parsed = createStaffInviteSchema.safeParse({ [mode]: raw });
+    if (mode === 'phone' && !value)
+      return setError('Enter a valid mobile number for the selected country');
+    const parsed = createStaffInviteSchema.safeParse({ [mode]: value });
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Invalid');
     create.mutate(parsed.data);
   }
@@ -254,7 +258,7 @@ function InviteCard({ workspaceId, studio }: { workspaceId: string; studio: stri
                 type="button"
                 onClick={() => {
                   setMode(m);
-                  setValue(m === 'phone' ? '+91' : '');
+                  setValue('');
                   setError(null);
                 }}
                 className={cn(
@@ -267,13 +271,17 @@ function InviteCard({ workspaceId, studio }: { workspaceId: string; studio: stri
               </button>
             ))}
           </div>
-          <input
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            inputMode={mode === 'phone' ? 'tel' : 'email'}
-            placeholder={mode === 'phone' ? '+91 98765 43210' : 'editor@studio.in'}
-            className="h-12 w-full rounded-2xl border border-ink/10 px-4 outline-none focus:border-gold focus:ring-4 focus:ring-gold/15"
-          />
+          {mode === 'phone' ? (
+            <PhoneInput key={inputKey} onChange={(v) => setValue(v.e164)} />
+          ) : (
+            <input
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              inputMode="email"
+              placeholder="editor@studio.in"
+              className="h-12 w-full rounded-2xl border border-ink/10 px-4 outline-none focus:border-gold focus:ring-4 focus:ring-gold/15"
+            />
+          )}
           <Button type="submit" className="w-full" disabled={create.isPending}>
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t('send')}
           </Button>

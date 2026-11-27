@@ -1,13 +1,12 @@
 'use client';
 
-import { phoneSchema } from '@snap5/shared';
 import { RecaptchaVerifier, type ConfirmationResult } from 'firebase/auth';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { firebaseAuth, usingEmulator } from '@/lib/firebase';
-import { cn } from '@/lib/utils';
 
 /**
  * Two-step phone OTP. `send` performs the Firebase call (sign-in or
@@ -25,7 +24,8 @@ export function PhoneOtp({
   submitLabel?: string;
 }) {
   const t = useTranslations('auth');
-  const [phone, setPhone] = useState(fixedPhone ?? '+91');
+  // E.164 when valid for the chosen country (or the fixed number for re-verification).
+  const [phone, setPhone] = useState(fixedPhone ?? '');
   const [code, setCode] = useState('');
   const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,8 +36,8 @@ export function PhoneOtp({
 
   useEffect(() => () => verifier.current?.clear(), []);
 
-  const normalised = phone.replace(/[\s-]/g, '');
-  const phoneOk = phoneSchema.safeParse(normalised).success;
+  const normalised = phone;
+  const phoneOk = Boolean(phone);
 
   async function sendCode() {
     setError(null);
@@ -81,18 +81,10 @@ export function PhoneOtp({
           }}
           className="space-y-3"
         >
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+          <PhoneInput
+            value={fixedPhone}
             readOnly={Boolean(fixedPhone)}
-            inputMode="tel"
-            autoComplete="tel"
-            aria-label={t('phone')}
-            placeholder="+91 98765 43210"
-            className={cn(
-              'h-12 w-full rounded-2xl border border-ink/10 bg-white px-4 text-ink outline-none transition focus:border-gold focus:ring-4 focus:ring-gold/15',
-              fixedPhone && 'bg-ink/5',
-            )}
+            onChange={(v) => setPhone(v.e164)}
           />
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? (

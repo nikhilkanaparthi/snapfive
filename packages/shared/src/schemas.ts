@@ -2,11 +2,25 @@ import { z } from 'zod';
 import { WORKSPACE_TYPES } from './roles';
 import { EVENT_TYPES } from './event-types';
 import { ALLOWED_PHOTO_TYPES, MAX_PHOTO_BYTES } from './config';
+import { normalizeMobile } from './phone';
 
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
-const INDIAN_PHONE = /^\+91[6-9]\d{9}$/;
-
-export const phoneSchema = z.string().trim().regex(INDIAN_PHONE, 'Use +91 followed by 10 digits');
+/** Any country's mobile number, stored in E.164 (e.g. +919876543210, +447911123456). */
+export const phoneSchema = z
+  .string()
+  .trim()
+  .max(32)
+  .transform((v, ctx) => {
+    const e164 = normalizeMobile(v);
+    if (!e164) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Enter a valid mobile number for the selected country',
+      });
+      return z.NEVER;
+    }
+    return e164;
+  });
 
 export const createWorkspaceSchema = z
   .object({

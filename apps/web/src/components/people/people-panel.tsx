@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { api, ApiError, type AlbumSummary, type People, type Person } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -195,7 +196,8 @@ function InviteForm({
   onDone: () => void;
 }) {
   const [channel, setChannel] = useState<Channel>('whatsapp');
-  const [value, setValue] = useState('+91');
+  const [value, setValue] = useState(''); // phone: E.164 once valid
+  const [inputKey, setInputKey] = useState(0);
   const [role, setRole] = useState<'host' | 'viewer'>('viewer');
   const [access, setAccess] = useState<'all' | 'selected' | 'group'>('all');
   const [picked, setPicked] = useState<string[]>([]);
@@ -209,10 +211,12 @@ function InviteForm({
 
   const send = useMutation({
     mutationFn: () => {
-      const isEmail = channel === 'email' || (channel === 'link' && value.includes('@'));
+      const isEmail = channel === 'email';
+      if (!isEmail && !value)
+        throw new Error('Enter a valid mobile number for the selected country');
       const body = createInviteSchema.parse({
         role,
-        ...(isEmail ? { email: value } : { phone: value.replace(/[\s-]/g, '') }),
+        ...(isEmail ? { email: value } : { phone: value }),
         channel,
         ...(role === 'viewer' && access === 'selected' ? { albumIds: picked } : {}),
         ...(role === 'viewer' && access === 'group' && groupId ? { groupId } : {}),
@@ -225,7 +229,8 @@ function InviteForm({
     },
     onSuccess: (r) => {
       setResult(r);
-      setValue(channel === 'email' ? '' : '+91');
+      setValue('');
+      setInputKey((k) => k + 1);
       onDone();
     },
     onError: (e) => setErr(errMsg(e)),
@@ -296,7 +301,7 @@ function InviteForm({
             key={c}
             onClick={() => {
               setChannel(c);
-              setValue(c === 'email' ? '' : '+91');
+              setValue('');
             }}
             className={cn(
               'inline-flex items-center justify-center gap-1 rounded-xl py-2',
@@ -307,13 +312,17 @@ function InviteForm({
           </button>
         ))}
       </div>
-      <input
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder={channel === 'email' ? 'name@example.com' : '+91 98765 43210'}
-        inputMode={channel === 'email' ? 'email' : 'tel'}
-        className="h-11 w-full rounded-2xl border border-ink/10 px-4 outline-none focus:border-gold focus:ring-4 focus:ring-gold/15"
-      />
+      {channel === 'email' ? (
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="name@example.com"
+          inputMode="email"
+          className="h-11 w-full rounded-2xl border border-ink/10 px-4 outline-none focus:border-gold focus:ring-4 focus:ring-gold/15"
+        />
+      ) : (
+        <PhoneInput key={inputKey} onChange={(v) => setValue(v.e164)} />
+      )}
       {people.assignableRoles.length > 1 && (
         <div className="flex gap-2 text-sm">
           {people.assignableRoles.map((r) => (

@@ -195,7 +195,7 @@
     "continueGoogle": "Continue with Google",
     "or": "or use your mobile number",
     "phone": "Mobile number",
-    "phoneInvalid": "Use +91 followed by 10 digits",
+    "phoneInvalid": "Enter a valid mobile number for the selected country",
     "sendCode": "Send code",
     "code": "6-digit code",
     "codeSent": "We sent a 6-digit code to {phone}.",

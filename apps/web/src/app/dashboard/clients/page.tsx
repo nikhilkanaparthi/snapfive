@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Mail, Phone, Plus, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { api, ApiError, type Client } from '@/lib/api';
 import { useStudio } from '../shell';
 
@@ -17,19 +18,26 @@ export default function ClientsPage() {
     queryFn: () => api<Client[]>(`/workspaces/${workspace.id}/clients`),
   });
   const [form, setForm] = useState({ name: '', phone: '', email: '' });
+  // Optional phone: typed-but-invalid must block, empty is fine.
+  const [phoneTyped, setPhoneTyped] = useState(false);
+  const [inputKey, setInputKey] = useState(0);
   const [err, setErr] = useState<string | null>(null);
 
   const add = useMutation({
     mutationFn: () => {
+      if (phoneTyped && !form.phone)
+        throw new Error('Enter a valid mobile number for the selected country');
       const body = createClientSchema.parse({
         name: form.name,
-        ...(form.phone.trim() ? { phone: form.phone.replace(/[\s-]/g, '') } : {}),
+        ...(form.phone ? { phone: form.phone } : {}),
         ...(form.email.trim() ? { email: form.email } : {}),
       });
       return api<Client>(`/workspaces/${workspace.id}/clients`, { method: 'POST', body });
     },
     onSuccess: () => {
       setForm({ name: '', phone: '', email: '' });
+      setPhoneTyped(false);
+      setInputKey((k) => k + 1);
       void qc.invalidateQueries({ queryKey: key });
     },
     onError: (e) =>
@@ -38,7 +46,9 @@ export default function ClientsPage() {
           ? e.message
           : e instanceof Error && 'issues' in e
             ? (e as { issues: { message: string }[] }).issues[0]!.message
-            : 'Something went wrong',
+            : e instanceof Error
+              ? e.message
+              : 'Something went wrong',
       ),
   });
   const remove = useMutation({
@@ -108,23 +118,27 @@ export default function ClientsPage() {
               add.mutate();
             }}
           >
-            {(['name', 'phone', 'email'] as const).map((f) => (
-              <input
-                key={f}
-                value={form[f]}
-                onChange={(e) => setForm({ ...form, [f]: e.target.value })}
-                required={f === 'name'}
-                placeholder={
-                  f === 'name'
-                    ? 'Client name'
-                    : f === 'phone'
-                      ? '+91 mobile (optional)'
-                      : 'Email (optional)'
-                }
-                inputMode={f === 'phone' ? 'tel' : f === 'email' ? 'email' : 'text'}
-                className="h-12 w-full rounded-2xl border border-ink/10 px-4 outline-none focus:border-gold focus:ring-4 focus:ring-gold/15"
-              />
-            ))}
+            <input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+              placeholder="Client name"
+              className="h-12 w-full rounded-2xl border border-ink/10 px-4 outline-none focus:border-gold focus:ring-4 focus:ring-gold/15"
+            />
+            <PhoneInput
+              key={inputKey}
+              onChange={(v) => {
+                setForm((f) => ({ ...f, phone: v.e164 }));
+                setPhoneTyped(v.touched);
+              }}
+            />
+            <input
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              placeholder="Email (optional)"
+              inputMode="email"
+              className="h-12 w-full rounded-2xl border border-ink/10 px-4 outline-none focus:border-gold focus:ring-4 focus:ring-gold/15"
+            />
             <Button type="submit" className="w-full" disabled={add.isPending}>
               {add.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
