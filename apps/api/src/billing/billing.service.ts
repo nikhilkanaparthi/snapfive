@@ -35,7 +35,7 @@ export class BillingService {
   }
 
   get devMode() {
-    return !this.rzp && this.env.NODE_ENV !== 'production';
+    return !this.rzp && (this.env.NODE_ENV !== 'production' || this.env.DEPLOY_ENV === 'staging');
   }
   private get secret() {
     return this.env.RAZORPAY_KEY_SECRET ?? DEV_SECRET;

@@ -32,6 +32,34 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...prod, DATABASE_URL: 'postgres://snap5_owner:x@db/snap5' })).toThrow(
       /app role/,
     );
+    expect(() => loadEnv({ ...prod, DATABASE_URL: 'pglite:memory' })).toThrow(/local dev only/);
+    expect(() => loadEnv({ ...prod, S3_BUCKET: undefined })).toThrow(/S3_BUCKET/);
+    expect(() => loadEnv({ ...prod, RAZORPAY_WEBHOOK_SECRET: undefined })).toThrow(
+      /RAZORPAY_WEBHOOK_SECRET/,
+    );
+    expect(() => loadEnv({ ...prod, SELLER_GSTIN: undefined })).toThrow(/SELLER_GSTIN/);
+  });
+
+  it('staging servers keep every security check but may skip billing setup', () => {
+    const staging = {
+      ...base,
+      NODE_ENV: 'production',
+      DEPLOY_ENV: 'staging',
+      FIREBASE_SERVICE_ACCOUNT_JSON: '{}',
+      S3_ENDPOINT: 'https://files.example.test',
+      S3_BUCKET: 'snap5-staging',
+      S3_ACCESS_KEY_ID: 'k',
+      S3_SECRET_ACCESS_KEY: 's',
+      REDIS_URL: 'redis://redis:6379',
+    };
+    expect(() => loadEnv(staging)).not.toThrow();
+    expect(() => loadEnv({ ...staging, FIREBASE_AUTH_EMULATOR_HOST: 'x:1' })).toThrow(/emulator/);
+    expect(() => loadEnv({ ...staging, DATABASE_URL: 'pglite:memory' })).toThrow(/local dev only/);
+    expect(() =>
+      loadEnv({ ...staging, DATABASE_URL: 'postgres://snap5_owner:x@db/snap5' }),
+    ).toThrow(/app role/);
+    expect(() => loadEnv({ ...staging, S3_BUCKET: undefined })).toThrow(/S3_BUCKET/);
+    expect(() => loadEnv({ ...staging, FIREBASE_SERVICE_ACCOUNT_JSON: undefined })).toThrow();
   });
   it('does not leak secret values in errors', () => {
     try {

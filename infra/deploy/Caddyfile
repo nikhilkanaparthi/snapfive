@@ -1,0 +1,34 @@
+# Automatic HTTPS (Let's Encrypt) for all three hostnames.
+
+(security) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+}
+
+{$APP_HOST} {
+	import security
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+{$API_HOST} {
+	import security
+	encode zstd gzip
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy api:4000
+}
+
+# Private object storage. Only reachable with short-lived signed URLs issued by
+# the API; the Host header is passed through unchanged so S3 signatures verify.
+{$FILES_HOST} {
+	import security
+	request_body {
+		max_size 120MB
+	}
+	reverse_proxy minio:9000
+}

@@ -16,3 +16,4 @@ firebase-debug.log
 ui-debug.log
 .next-build
 .next-debug
+infra/deploy/.env.server

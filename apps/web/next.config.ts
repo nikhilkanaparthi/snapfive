@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 
@@ -71,6 +72,10 @@ const securityHeaders = [
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Docker images ship Next's self-contained server (traces deps from the repo root).
+  ...(process.env.NEXT_OUTPUT_STANDALONE === '1'
+    ? { output: 'standalone' as const, outputFileTracingRoot: path.join(__dirname, '../../') }
+    : {}),
   // Lets a verification build run alongside `next dev` without clobbering its cache.
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
   poweredByHeader: false,

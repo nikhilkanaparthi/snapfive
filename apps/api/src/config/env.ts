@@ -4,6 +4,12 @@ import { z } from 'zod';
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    /**
+     * 'staging' = a real server for testing: every security check stays on, but
+     * payments use the simulator and invite messages go to the outbox, so
+     * Razorpay/GSTIN aren't required yet.
+     */
+    DEPLOY_ENV: z.enum(['production', 'staging']).default('production'),
     API_PORT: z.coerce.number().int().default(4000),
     WEB_ORIGIN: z.string().url(),
     /** postgres://… in prod; `pglite:<dir>` or `pglite:memory` for local dev/tests only. */
@@ -55,13 +61,22 @@ const envSchema = z
           code: 'custom',
           message: 'FIREBASE_SERVICE_ACCOUNT_JSON required in production',
         });
-      for (const k of [
+      const required = [
         'S3_ENDPOINT',
         'S3_BUCKET',
         'S3_ACCESS_KEY_ID',
         'S3_SECRET_ACCESS_KEY',
         'REDIS_URL',
-      ] as const)
+      ] as const;
+      // Real payments need Razorpay + a GSTIN for invoices. Staging test servers
+      // use the payment simulator instead, so these are only required in production.
+      const billing = [
+        'RAZORPAY_KEY_ID',
+        'RAZORPAY_KEY_SECRET',
+        'RAZORPAY_WEBHOOK_SECRET',
+        'SELLER_GSTIN',
+      ] as const;
+      for (const k of env.DEPLOY_ENV === 'staging' ? required : [...required, ...billing])
         if (!env[k]) ctx.addIssue({ code: 'custom', message: `${k} is required in production` });
       if (env.DATABASE_URL.startsWith('pglite:'))
         ctx.addIssue({ code: 'custom', message: 'Embedded database is for local dev only' });

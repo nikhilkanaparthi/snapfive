@@ -21,7 +21,7 @@ const connection = {
 };
 
 const notifyCfg = {
-  production: env.NODE_ENV === 'production',
+  production: env.NODE_ENV === 'production' && env.DEPLOY_ENV !== 'staging',
   msg91AuthKey: env.MSG91_AUTH_KEY,
   msg91SmsTemplateId: env.MSG91_SMS_TEMPLATE_ID,
   msg91WhatsappNumber: env.MSG91_WHATSAPP_NUMBER,

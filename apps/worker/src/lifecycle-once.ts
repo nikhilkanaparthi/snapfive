@@ -10,7 +10,7 @@ async function main() {
   const { db, close } = createDb(env.WORKER_DATABASE_URL, { max: 2 });
   const report = await runLifecycle(db, s3Store(env), async (j) => {
     await deliver(j, {
-      production: env.NODE_ENV === 'production',
+      production: env.NODE_ENV === 'production' && env.DEPLOY_ENV !== 'staging',
       outboxFile: env.OUTBOX_FILE,
       msg91AuthKey: env.MSG91_AUTH_KEY,
       sesFrom: env.SES_FROM_EMAIL,

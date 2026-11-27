@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /** 'staging' test servers write invite messages to the outbox instead of failing. */
+  DEPLOY_ENV: z.enum(['production', 'staging']).default('production'),
   REDIS_URL: z.string().url(),
   /** Least-privilege worker role (snap5_worker), never the owner or app role. */
   WORKER_DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//),
