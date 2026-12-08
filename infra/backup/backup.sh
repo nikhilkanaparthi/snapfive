@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Logical backup of the Snap5 database (custom format, compressed).
+# Logical backup of the Snapbase database (custom format, compressed).
 # Prod: run from a scheduled job with DATABASE_URL_OWNER from the secrets
 # manager, then copy the file to a SEPARATE, versioned, private bucket with
 # retention (e.g. 35 daily / 12 monthly). Photos live in R2; enable R2 bucket

@@ -87,7 +87,7 @@ describe('orders & plans', () => {
     expect(plan[0]!.ever_paid).toBe(true);
     const inv = await asUser(pg, OWNER, (q) => q.rows(`select number, total_paise from invoices`));
     expect(inv).toHaveLength(1);
-    expect(inv[0]!.number).toMatch(/^SNAP5\/\d{4}-\d{2}\/000001$/);
+    expect(inv[0]!.number).toMatch(/^SNAPBASE\/\d{4}-\d{2}\/000001$/);
   });
   it('a renewal starts when the current plan ends', async () => {
     const o2 = (await newOrder(OWNER))[0]!.id as string;

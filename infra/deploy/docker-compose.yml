@@ -1,4 +1,4 @@
-# Snap5 staging/production stack on one server.
+# Snapbase staging/production stack on one server.
 #   docker compose -f infra/deploy/docker-compose.yml --env-file infra/deploy/.env.server up -d --build
 name: snap5
 

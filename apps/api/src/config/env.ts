@@ -44,7 +44,7 @@ const envSchema = z
     RAZORPAY_KEY_SECRET: z.string().optional(),
     RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
     // Seller details printed on GST invoices. PLACEHOLDERS until registered.
-    SELLER_NAME: z.string().default('Snap5 Technologies Pvt Ltd'),
+    SELLER_NAME: z.string().default('Snapbase Technologies Pvt Ltd'),
     SELLER_GSTIN: z.string().optional(),
     SELLER_STATE_CODE: z
       .string()

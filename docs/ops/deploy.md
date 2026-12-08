@@ -1,4 +1,4 @@
-# Deploying Snap5 to a test server
+# Deploying Snapbase to a test server
 
 One Ubuntu server runs everything in Docker: website, API, worker, Postgres,
 Redis, MinIO (photo storage) and Caddy (automatic HTTPS). Without a domain we

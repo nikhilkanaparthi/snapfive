@@ -1,7 +1,9 @@
-# Snap5 — Event Photo Hosting SaaS — Project Guide for Claude
+# Snapbase — Event Photo Hosting SaaS — Project Guide for Claude
 
-Product name: **Snap5**. Use it in UI copy, emails and WhatsApp templates. Keep the brand
-name in one config constant (`APP_NAME`) so it can change without code edits.
+Product name: **Snapbase** (renamed from Snap5 on 2026-12-08). Use it in UI copy, emails and
+WhatsApp templates. Keep the brand name in one config constant (`APP_NAME`) so it can change
+without code edits. Internal identifiers still say `snap5` (`@snap5/*` packages, `snap5_*`
+database roles, Firebase project `snap5-dev`, repo folder); they are never shown to users.
 
 ## What we are building
 

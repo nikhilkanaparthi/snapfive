@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { auditLog, users, workspaceMembers, workspaces } from '@snap5/db';
-import type { CreateWorkspaceInput } from '@snap5/shared';
+import { APP_NAME, type CreateWorkspaceInput } from '@snap5/shared';
 import { and, eq, isNull } from '@snap5/db';
 import { ENV, type Env } from '../config/env';
 import { DbService } from '../db/db.module';
@@ -46,7 +46,7 @@ export class WorkspacesService {
       throw new ForbiddenException({
         statusCode: 403,
         code: 'beta_closed',
-        message: 'Snap5 is in private beta. We’ll let you in soon!',
+        message: `${APP_NAME} is in private beta. We’ll let you in soon!`,
       });
     }
   }

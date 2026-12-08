@@ -1,5 +1,5 @@
 /** Single source of truth for the product name. Change here, not in copy. */
-export const APP_NAME = 'Snap5';
+export const APP_NAME = 'Snapbase';
 
 /** Signed URL lifetime bounds (security rule #2: 5–15 minutes). */
 export const SIGNED_URL_TTL = { minSeconds: 300, maxSeconds: 900 } as const;

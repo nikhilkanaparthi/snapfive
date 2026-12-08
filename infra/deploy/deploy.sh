@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy Snap5 from this Mac to a server prepared with server-setup.sh.
+# Deploy Snapbase from this Mac to a server prepared with server-setup.sh.
 #   bash infra/deploy/deploy.sh root@SERVER_IP
 # First run creates infra/deploy/.env.server ON THE SERVER with random
 # passwords and hostnames based on the server IP (via sslip.io). Secrets never

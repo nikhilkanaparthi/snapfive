@@ -12,8 +12,8 @@ const job = (over: Partial<NotifyJob> = {}): NotifyJob => ({
     inviter: 'Arjun',
     studio: 'Lumen Studio',
     event: 'Riya & Kabir',
-    app: 'Snap5',
-    link: 'https://snap5.in/join/event#token=abc',
+    app: 'Snapbase',
+    link: 'https://snapbase.in/join/event#token=abc',
   },
   ...over,
 });
@@ -23,7 +23,7 @@ describe('notify', () => {
   it('uses studio vs personal wording from the shared messages', () => {
     expect(compose(job()).text).toContain('Arjun from Lumen Studio invited you');
     expect(compose(job({ audience: 'personal' })).text).toMatch(/^Arjun invited you/);
-    expect(compose(job()).text).toContain('https://snap5.in/join/event#token=abc');
+    expect(compose(job()).text).toContain('https://snapbase.in/join/event#token=abc');
     const anon = { ...job().vars, inviter: null };
     expect(compose(job({ vars: anon })).text).toMatch(/^Lumen Studio invited you/);
     expect(compose(job({ audience: 'personal', vars: anon })).text).toMatch(/^You’ve been invited/);

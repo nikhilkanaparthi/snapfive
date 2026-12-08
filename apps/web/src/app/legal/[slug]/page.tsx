@@ -40,7 +40,7 @@ const PAGES: Record<string, { title: string; sections: [string, string[]][] }> =
       [
         'Who we share it with',
         [
-          'Only the service providers we need to run Snap5: Google Firebase (sign-in), Cloudflare (storage), Amazon Web Services (email), MSG91 (WhatsApp/SMS), Razorpay (payments). We do not sell your data or use your photos for advertising or AI training.',
+          `Only the service providers we need to run ${APP_NAME}: Google Firebase (sign-in), Cloudflare (storage), Amazon Web Services (email), MSG91 (WhatsApp/SMS), Razorpay (payments). We do not sell your data or use your photos for advertising or AI training.`,
         ],
       ],
       [
@@ -69,7 +69,7 @@ const PAGES: Record<string, { title: string; sections: [string, string[]][] }> =
     title: 'Terms of use',
     sections: [
       [
-        'Using Snap5',
+        `Using ${APP_NAME}`,
         [
           'You must have the right to upload and share everything you upload, including photos of other people and any music. Don’t upload anything illegal or that you don’t have permission to share.',
         ],

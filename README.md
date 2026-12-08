@@ -1,4 +1,4 @@
-# Snap5
+# Snapbase
 
 Invite-only event photo hosting for studios and families. See `CLAUDE.md` for product and security rules.
 

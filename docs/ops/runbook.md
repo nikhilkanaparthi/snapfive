@@ -1,4 +1,4 @@
-# Snap5 — operations runbook
+# Snapbase — operations runbook
 
 ## Local stack (no Docker)
 
