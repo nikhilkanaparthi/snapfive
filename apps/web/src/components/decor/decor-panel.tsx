@@ -15,14 +15,21 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { api, ApiError, formatBytes, type ThemeSettings, type ThemeView } from '@/lib/api';
 import { multipartUpload } from '@/lib/multipart';
 import { cn } from '@/lib/utils';
 
+// Stored values keep their original names; all three are Geist styles now.
 const FONT_LABEL = {
-  serif: 'Elegant serif',
-  serif_italic: 'Serif italic',
-  sans: 'Modern sans',
+  serif: 'Bold',
+  serif_italic: 'Light',
+  sans: 'Clean',
+} as const;
+export const TITLE_FONT_CLASS = {
+  serif: 'font-display',
+  serif_italic: 'font-sans font-light tracking-tight',
+  sans: 'font-sans font-semibold tracking-tight',
 } as const;
 
 export function DecorPanel({
@@ -165,20 +172,26 @@ export function DecorPanel({
           </button>
         </div>
 
-        <label className="mt-6 block text-sm font-medium">Applies to</label>
-        <select
+        <p className="mt-6 text-sm font-medium">Applies to</p>
+        <Select
+          aria-label="Applies to"
+          className="mt-2"
           value={scope ?? ''}
-          onChange={(e) => setScope(e.target.value || null)}
-          className="mt-2 h-11 w-full rounded-2xl border border-ink/10 bg-white px-4 outline-none focus:border-gold"
-        >
-          <option value="">Whole event</option>
-          {albums.map((a) => (
-            <option key={a.id} value={a.id}>
-              Album: {a.name}
-              {a.id === initialAlbumId ? ' (open now)' : ''}
-            </option>
-          ))}
-        </select>
+          onValueChange={(v) => setScope(v || null)}
+          options={[
+            {
+              value: '',
+              label: 'Whole event',
+              description: 'Every album unless it has its own look',
+            },
+            ...albums.map((a, i) => ({
+              value: a.id,
+              label: `Album: ${a.name}`,
+              description: a.id === initialAlbumId ? 'Open now' : undefined,
+              separator: i === 0,
+            })),
+          ]}
+        />
 
         {scope && data?.inherited && (
           <div className="mt-4 rounded-2xl border border-ink/10 bg-white p-4 text-sm">
@@ -208,14 +221,7 @@ export function DecorPanel({
                     className="mb-2 block h-1.5 w-8 rounded-full"
                     style={{ background: PRESET_STYLES[p].accent }}
                   />
-                  <span
-                    className={cn(
-                      PRESET_STYLES[p].font === 'sans'
-                        ? 'font-sans font-semibold'
-                        : 'font-display text-lg',
-                      PRESET_STYLES[p].font === 'serif_italic' && 'italic',
-                    )}
-                  >
+                  <span className={cn('text-lg', TITLE_FONT_CLASS[PRESET_STYLES[p].font])}>
                     {PRESET_STYLES[p].label}
                   </span>
                 </button>
@@ -233,34 +239,41 @@ export function DecorPanel({
                     className="mt-1 h-10 w-full cursor-pointer rounded-xl border border-ink/10 bg-white"
                   />
                 </label>
-                <label className="block">
+                <div>
                   Font
-                  <select
+                  <Select
+                    size="sm"
+                    aria-label="Title font"
+                    className="mt-1"
                     value={t.font}
-                    onChange={(e) => save.mutate({ font: e.target.value as ThemeSettings['font'] })}
-                    className="mt-1 h-10 w-full rounded-xl border border-ink/10 bg-white px-3"
-                  >
-                    {Object.entries(FONT_LABEL).map(([v, l]) => (
-                      <option key={v} value={v}>
-                        {l}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block">
+                    onValueChange={(v) => save.mutate({ font: v as ThemeSettings['font'] })}
+                    options={Object.entries(FONT_LABEL).map(([v, l]) => ({
+                      value: v,
+                      label: (
+                        <span className={TITLE_FONT_CLASS[v as keyof typeof TITLE_FONT_CLASS]}>
+                          {l}
+                        </span>
+                      ),
+                    }))}
+                  />
+                </div>
+                <div>
                   Overlay
-                  <select
+                  <Select
+                    size="sm"
+                    aria-label="Overlay"
+                    className="mt-1"
                     value={t.overlayMode}
-                    onChange={(e) =>
-                      save.mutate({ overlayMode: e.target.value as ThemeSettings['overlayMode'] })
+                    onValueChange={(v) =>
+                      save.mutate({ overlayMode: v as ThemeSettings['overlayMode'] })
                     }
-                    className="mt-1 h-10 w-full rounded-xl border border-ink/10 bg-white px-3"
-                  >
-                    <option value="dark">Dark</option>
-                    <option value="light">Light</option>
-                    <option value="blur">Blur</option>
-                  </select>
-                </label>
+                    options={[
+                      { value: 'dark', label: 'Dark', description: 'Light text stays readable' },
+                      { value: 'light', label: 'Light', description: 'Soft, airy wash' },
+                      { value: 'blur', label: 'Blur', description: 'Frosted glass' },
+                    ]}
+                  />
+                </div>
                 <label className="block">
                   Strength {t.overlayStrength}%
                   <input
@@ -274,22 +287,25 @@ export function DecorPanel({
                     onTouchEnd={(e) =>
                       save.mutate({ overlayStrength: Number((e.target as HTMLInputElement).value) })
                     }
-                    className="mt-3 w-full accent-[#c9a45c]"
+                    className="mt-3 w-full accent-[#0f5e5a]"
                   />
                 </label>
-                <label className="block">
+                <div>
                   Transition
-                  <select
+                  <Select
+                    size="sm"
+                    aria-label="Transition"
+                    className="mt-1"
                     value={t.transition}
-                    onChange={(e) =>
-                      save.mutate({ transition: e.target.value as ThemeSettings['transition'] })
+                    onValueChange={(v) =>
+                      save.mutate({ transition: v as ThemeSettings['transition'] })
                     }
-                    className="mt-1 h-10 w-full rounded-xl border border-ink/10 bg-white px-3"
-                  >
-                    <option value="crossfade">Crossfade</option>
-                    <option value="zoom">Slow zoom</option>
-                  </select>
-                </label>
+                    options={[
+                      { value: 'crossfade', label: 'Crossfade' },
+                      { value: 'zoom', label: 'Slow zoom' },
+                    ]}
+                  />
+                </div>
                 <label className="block">
                   Each item {t.intervalSec}s
                   <input
@@ -303,7 +319,7 @@ export function DecorPanel({
                     onTouchEnd={(e) =>
                       save.mutate({ intervalSec: Number((e.target as HTMLInputElement).value) })
                     }
-                    className="mt-3 w-full accent-[#c9a45c]"
+                    className="mt-3 w-full accent-[#0f5e5a]"
                   />
                 </label>
                 <label className="col-span-2 flex items-center gap-3 rounded-2xl border border-ink/10 bg-white p-3">
@@ -313,7 +329,7 @@ export function DecorPanel({
                     onChange={(e) =>
                       save.mutate({ placement: e.target.checked ? 'cover_and_grid' : 'cover' })
                     }
-                    className="h-4 w-4 accent-[#c9a45c]"
+                    className="h-4 w-4 accent-[#0f5e5a]"
                   />
                   Also show it softly behind the photo grid
                 </label>
@@ -322,7 +338,7 @@ export function DecorPanel({
                     type="checkbox"
                     checked={t.shuffle}
                     onChange={(e) => save.mutate({ shuffle: e.target.checked })}
-                    className="h-4 w-4 accent-[#c9a45c]"
+                    className="h-4 w-4 accent-[#0f5e5a]"
                   />
                   Shuffle the order
                 </label>
@@ -479,7 +495,7 @@ export function DecorPanel({
                       type="checkbox"
                       checked={t.musicEnabled}
                       onChange={(e) => save.mutate({ musicEnabled: e.target.checked })}
-                      className="h-4 w-4 accent-[#c9a45c]"
+                      className="h-4 w-4 accent-[#0f5e5a]"
                     />
                     Offer music to guests
                   </label>

@@ -281,6 +281,8 @@ export const photos = pgTable(
     mimeType: text('mime_type'),
     width: integer('width'),
     height: integer('height'),
+    /** Main colours (#rrggbb, most dominant first), set by the image worker. */
+    colors: jsonb('colors').$type<string[]>(),
     status: photoStatus('status').notNull().default('pending'),
     uploadedBy: uuid('uploaded_by')
       .notNull()

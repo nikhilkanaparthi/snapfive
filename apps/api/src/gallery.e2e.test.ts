@@ -93,7 +93,8 @@ beforeAll(async () => {
   readyPhoto = up.body.photoId;
   await raw
     .update(photos)
-    .set({ status: 'ready', width: 3000, height: 2000 })
+    // One stored value is not a colour: the API must never pass it on.
+    .set({ status: 'ready', width: 3000, height: 2000, colors: ['#f0a01e', 'url(x)', '#0a5a50'] })
     .where(eq(photos.id, readyPhoto));
   await t
     .http()
@@ -111,6 +112,8 @@ describe('gallery: signed URLs', () => {
     expect(ready.thumbUrl).toMatch(new RegExp(`tenants/${ws}/events/${ev}/thumb/.+\\.webp`));
     expect(ready.webUrl).toMatch(/\/web\/.+\.webp/);
     expect(ready).not.toHaveProperty('objectKey');
+    // Main colours for the photo-matched theme: strict #rrggbb only.
+    expect(ready.colors).toEqual(['#f0a01e', '#0a5a50']);
     // Guests don't see photos still uploading/processing? They see the tile but no URLs.
     expect(r.body.photos.filter((p: { thumbUrl: string | null }) => !p.thumbUrl)).toHaveLength(1);
   });

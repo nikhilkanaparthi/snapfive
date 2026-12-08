@@ -11,7 +11,7 @@ export async function Audiences() {
   ]);
   const cards = [
     { ns: studio, key: 'studio', icon: Camera, bg: 'corporate' as const, dark: true },
-    { ns: personal, key: 'personal', icon: Heart, bg: 'wedding' as const, dark: false },
+    { ns: personal, key: 'personal', icon: Heart, bg: 'wedding' as const, dark: true },
   ];
   return (
     <section className="container grid gap-5 py-28 lg:grid-cols-2">

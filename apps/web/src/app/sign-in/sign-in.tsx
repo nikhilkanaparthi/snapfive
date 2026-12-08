@@ -50,10 +50,10 @@ export function SignIn() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <aside className="relative isolate hidden overflow-hidden text-ink lg:block">
+      <aside className="relative isolate hidden overflow-hidden text-white lg:block">
         <EventBackground type="wedding" />
         <div className="relative flex h-full flex-col justify-between p-10">
-          <Logo />
+          <Logo light />
           <p className="max-w-sm font-display text-4xl font-medium leading-tight">
             Your photos. Your people. Nobody else.
           </p>

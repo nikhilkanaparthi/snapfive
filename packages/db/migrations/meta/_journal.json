@@ -120,6 +120,13 @@
       "when": 1796747306423,
       "tag": "0016_rename_invoice_prefix",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796747805154,
+      "tag": "0017_photo_colors",
+      "breakpoints": true
     }
   ]
 }

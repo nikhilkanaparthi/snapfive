@@ -39,7 +39,7 @@ export default function DashboardPage() {
         <div className="flex items-center gap-5 rounded-3xl bg-white p-6 shadow-sm lg:col-span-2">
           <div className="relative h-24 w-24 shrink-0">
             <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
-              <circle cx="18" cy="18" r="15.5" fill="none" stroke="#0c0a0912" strokeWidth="3.5" />
+              <circle cx="18" cy="18" r="15.5" fill="none" stroke="#22160f14" strokeWidth="3.5" />
               <circle
                 cx="18"
                 cy="18"
@@ -52,8 +52,8 @@ export default function DashboardPage() {
               />
               <defs>
                 <linearGradient id="g">
-                  <stop offset="0" stopColor="#e8d3a2" />
-                  <stop offset="1" stopColor="#9c7a3a" />
+                  <stop offset="0" stopColor="#fbbf5a" />
+                  <stop offset="1" stopColor="#b4560b" />
                 </linearGradient>
               </defs>
             </svg>

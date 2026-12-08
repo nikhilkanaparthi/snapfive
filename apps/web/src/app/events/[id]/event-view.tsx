@@ -1,6 +1,6 @@
 'use client';
 
-import { EVENT_TYPE_CONFIG } from '@snap5/shared';
+import { ambientPalette, EVENT_TYPE_CONFIG, paletteFromPhotos } from '@snap5/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -23,8 +23,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RequireAuth } from '@/components/auth/require-auth';
-import { EventBackground } from '@/components/backgrounds/event-background';
-import { DecorPanel } from '@/components/decor/decor-panel';
+import { DecorPanel, TITLE_FONT_CLASS } from '@/components/decor/decor-panel';
+import { LivingBackground } from '@/components/living/living-background';
+import { LetterReveal, Reveal } from '@/components/living/motion';
 import { PeoplePanel } from '@/components/people/people-panel';
 import { DownloadsPanel } from '@/components/downloads/downloads-panel';
 import { DecorPlayer, MusicButton } from '@/components/decor/decor-player';
@@ -87,7 +88,6 @@ function Gallery({ ev }: { ev: EventDetail }) {
   const qc = useQueryClient();
   const router = useRouter();
   const cfg = EVENT_TYPE_CONFIG[ev.type];
-  const dark = cfg.theme.dark;
   const isTeam = ev.role === 'owner' || ev.role === 'studio_staff';
   const p = ev.permissions;
   const [albumId, setAlbumId] = useState(ev.albums[0]?.id ?? null);
@@ -128,13 +128,7 @@ function Gallery({ ev }: { ev: EventDetail }) {
   const theme = themeQ.data?.theme ?? null;
   const decor = themeQ.data?.items.filter((i) => i.status === 'ready') ?? [];
   const hasDecor = Boolean(theme && decor.length);
-  const coverDark = hasDecor ? theme!.overlayMode !== 'light' : dark;
-  const titleFont =
-    theme?.font === 'sans'
-      ? 'font-sans font-semibold tracking-tight'
-      : theme?.font === 'serif_italic'
-        ? 'font-display italic'
-        : 'font-display';
+  const titleFont = TITLE_FONT_CLASS[theme?.font ?? 'serif'];
   const music =
     theme?.musicEnabled && themeQ.data?.music?.audioUrl ? themeQ.data.music.audioUrl : null;
   const canDownload = p['photo.download'] || p['photo.download_original'];
@@ -142,6 +136,21 @@ function Gallery({ ev }: { ev: EventDetail }) {
     () => photosQ.data?.pages.flatMap((pg) => pg.photos) ?? [],
     [photosQ.data],
   );
+  // The living theme: the event type's mood until photos arrive, then the
+  // colours of the photos in this album (only photos this person can see).
+  const living = useMemo(
+    () =>
+      paletteFromPhotos(
+        photos
+          .filter((x) => x.status === 'ready')
+          .slice(0, 60)
+          .map((x) => x.colors),
+      ) ?? ambientPalette(ev.type),
+    [photos, ev.type],
+  );
+  const dark = living.dark;
+  const coverDark = hasDecor ? theme!.overlayMode !== 'light' : dark;
+  const eventEmpty = ev.albums.every((a) => a.photoCount === 0);
   const slides = useMemo(
     () =>
       photos
@@ -284,26 +293,36 @@ function Gallery({ ev }: { ev: EventDetail }) {
     : null;
 
   return (
-    <div className={cn('min-h-screen', dark ? 'bg-ink text-white' : 'bg-ivory text-ink')}>
+    <div
+      className="relative isolate min-h-screen"
+      style={{
+        backgroundColor: living.ground,
+        color: living.ink,
+        transition: 'background-color 1.6s ease, color 1.6s ease',
+      }}
+    >
+      {/* Slow drifting light behind the whole page (host décor replaces it on the cover). */}
+      {!hasDecor && <LivingBackground palette={living} className="fixed -z-10" />}
       {/* Cover */}
       <header
         className={cn(
-          'relative isolate h-[56svh] min-h-[420px] overflow-hidden',
-          coverDark ? 'text-white' : 'text-ink',
+          'relative isolate overflow-hidden',
+          eventEmpty ? 'h-[82svh] min-h-[520px]' : 'h-[56svh] min-h-[420px]',
         )}
+        style={hasDecor ? { color: coverDark ? '#ffffff' : '#22160f' } : undefined}
       >
         {/* Photos load first; décor starts once the grid has its first page. */}
-        {hasDecor ? (
-          <DecorPlayer items={decor} theme={theme!} start={photosQ.isFetched} />
-        ) : (
-          <EventBackground type={ev.type} />
+        {hasDecor && (
+          <>
+            <DecorPlayer items={decor} theme={theme!} start={photosQ.isFetched} />
+            <div
+              className="absolute inset-0"
+              style={{
+                background: `linear-gradient(to bottom, transparent 60%, ${living.ground})`,
+              }}
+            />
+          </>
         )}
-        <div
-          className={cn(
-            'absolute inset-0 bg-gradient-to-b from-transparent from-60%',
-            dark ? 'to-ink' : 'to-ivory',
-          )}
-        />
         <div className="container relative flex items-center justify-between pt-5">
           <Link
             href={back}
@@ -321,13 +340,8 @@ function Gallery({ ev }: { ev: EventDetail }) {
             {cfg.label}
             {date ? ` · ${date}` : ''}
           </p>
-          <h1
-            className={cn(
-              'anim-fade-up mt-4 text-5xl font-medium tracking-tight sm:text-7xl',
-              titleFont,
-            )}
-          >
-            {ev.title}
+          <h1 className={cn('mt-4 text-balance text-5xl sm:text-7xl', titleFont)}>
+            <LetterReveal text={ev.title} />
           </h1>
           <p className="anim-fade-up mt-3 text-sm opacity-75">{byline}</p>
           <span
@@ -349,6 +363,27 @@ function Gallery({ ev }: { ev: EventDetail }) {
               <MusicButton src={music} dark={coverDark} />
             </div>
           )}
+          {eventEmpty && (
+            <div
+              className="anim-fade-up mt-10 max-w-sm"
+              style={{ '--delay': '0.8s' } as React.CSSProperties}
+            >
+              <p className="text-base leading-relaxed" style={{ color: living.muted }}>
+                {p['photo.upload']
+                  ? 'Add the first photos and this page takes on their colours.'
+                  : 'Your photos are on their way. This page fills with colour from your moments as they arrive.'}
+              </p>
+              <div
+                className="mx-auto mt-5 h-1 w-40 overflow-hidden rounded-full"
+                style={{ backgroundColor: `${living.ink}26` }}
+              >
+                <div
+                  className="anim-sweep h-1 w-1/3 rounded-full"
+                  style={{ backgroundColor: living.accent }}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </header>
       {hasDecor && theme!.placement === 'cover_and_grid' && (
@@ -365,8 +400,9 @@ function Gallery({ ev }: { ev: EventDetail }) {
       <div
         className={cn(
           'sticky top-0 z-30 border-b backdrop-blur-xl',
-          dark ? 'border-white/10 bg-ink/80' : 'border-ink/5 bg-ivory/85',
+          dark ? 'border-white/10' : 'border-ink/5',
         )}
+        style={{ backgroundColor: `${living.ground}cc`, transition: 'background-color 1.6s ease' }}
       >
         <div className="container flex flex-wrap items-center justify-between gap-3 py-3">
           <nav className="flex items-center gap-1 overflow-x-auto">
@@ -378,13 +414,14 @@ function Gallery({ ev }: { ev: EventDetail }) {
                   setSelected(new Set());
                 }}
                 className={cn(
-                  'whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition',
-                  a.id === album?.id
-                    ? dark
-                      ? 'bg-white text-ink'
-                      : 'bg-ink text-ivory'
-                    : 'opacity-60 hover:opacity-100',
+                  'press whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium duration-300',
+                  a.id !== album?.id && 'opacity-60 hover:opacity-100',
                 )}
+                style={
+                  a.id === album?.id
+                    ? { backgroundColor: living.accent, color: living.onAccent }
+                    : undefined
+                }
               >
                 {a.name} <span className="opacity-50">{a.photoCount}</span>
               </button>
@@ -477,7 +514,12 @@ function Gallery({ ev }: { ev: EventDetail }) {
             ) : (
               <>
                 {p['photo.upload'] && album && ev.status === 'active' && (
-                  <Button variant="gold" size="sm" onClick={openUploads}>
+                  <Button
+                    variant="gold"
+                    size="sm"
+                    onClick={openUploads}
+                    style={{ backgroundColor: living.accent, color: living.onAccent }}
+                  >
                     <Upload className="h-4 w-4" /> Upload
                   </Button>
                 )}
@@ -555,7 +597,12 @@ function Gallery({ ev }: { ev: EventDetail }) {
             <ImagePlus className="mx-auto h-8 w-8 opacity-50" />
             <p className="mt-4 font-display text-2xl">No photos in “{album?.name}” yet</p>
             {p['photo.upload'] ? (
-              <Button variant="gold" className="mt-6" onClick={openUploads}>
+              <Button
+                variant="gold"
+                className="mt-6"
+                onClick={openUploads}
+                style={{ backgroundColor: living.accent, color: living.onAccent }}
+              >
                 <Upload className="h-4 w-4" /> Upload photos
               </Button>
             ) : (
@@ -567,61 +614,65 @@ function Gallery({ ev }: { ev: EventDetail }) {
             {photos.map((ph, i) => {
               const isSel = selected.has(ph.id);
               return (
-                <button
-                  key={ph.id}
-                  onClick={() => {
-                    if (!selecting) {
-                      const idx = slides.findIndex((sl) => sl.id === ph.id);
-                      if (idx >= 0)
-                        openLightbox(slides, idx, {
-                          canDownload,
-                          // Owner only; the API and the database enforce it too.
-                          onDelete: p['content.delete'] ? (pid) => confirmDelete([pid]) : undefined,
-                        });
-                      return;
-                    }
-                    const next = new Set(selected);
-                    if (isSel) next.delete(ph.id);
-                    else next.add(ph.id);
-                    setSelected(next);
-                  }}
-                  className={cn(
-                    'group relative mb-3 block w-full overflow-hidden rounded-2xl text-left',
-                    isSel && 'ring-4 ring-gold',
-                  )}
-                >
-                  {ph.thumbUrl ? (
-                    <img
-                      src={ph.thumbUrl}
-                      alt={ph.filename ?? ''}
-                      loading="lazy"
-                      className="w-full"
-                    />
-                  ) : (
-                    <PhotoTile
-                      theme={cfg.theme}
-                      seed={i + 1}
-                      ratio={ph.width && ph.height ? `${ph.width} / ${ph.height}` : '4 / 3'}
-                    />
-                  )}
-                  {ph.status !== 'ready' && (
-                    <span className="absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-black/55 px-3 py-2 text-xs text-white backdrop-blur">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span className="truncate">{ph.filename}</span>
-                      <span className="ml-auto opacity-70">Processing</span>
-                    </span>
-                  )}
-                  {selecting && (
-                    <span
-                      className={cn(
-                        'absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full border-2 border-white',
-                        isSel ? 'bg-gold' : 'bg-black/30',
-                      )}
-                    >
-                      {isSel && <Check className="h-3.5 w-3.5 text-ink" />}
-                    </span>
-                  )}
-                </button>
+                <Reveal key={ph.id} index={i} className="mb-3 break-inside-avoid">
+                  <button
+                    onClick={() => {
+                      if (!selecting) {
+                        const idx = slides.findIndex((sl) => sl.id === ph.id);
+                        if (idx >= 0)
+                          openLightbox(slides, idx, {
+                            canDownload,
+                            // Owner only; the API and the database enforce it too.
+                            onDelete: p['content.delete']
+                              ? (pid) => confirmDelete([pid])
+                              : undefined,
+                          });
+                        return;
+                      }
+                      const next = new Set(selected);
+                      if (isSel) next.delete(ph.id);
+                      else next.add(ph.id);
+                      setSelected(next);
+                    }}
+                    className={cn(
+                      'tile-lift group relative block w-full overflow-hidden rounded-2xl text-left',
+                      isSel && 'ring-4 ring-gold',
+                    )}
+                    // The photo's main colour shows while the image loads.
+                    style={{ backgroundColor: ph.colors?.[0] ?? `${living.ink}14` }}
+                  >
+                    {ph.thumbUrl ? (
+                      <FadeImg
+                        src={ph.thumbUrl}
+                        alt={ph.filename ?? ''}
+                        ratio={ph.width && ph.height ? `${ph.width} / ${ph.height}` : undefined}
+                      />
+                    ) : (
+                      <PhotoTile
+                        theme={cfg.theme}
+                        seed={i + 1}
+                        ratio={ph.width && ph.height ? `${ph.width} / ${ph.height}` : '4 / 3'}
+                      />
+                    )}
+                    {ph.status !== 'ready' && (
+                      <span className="absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-black/55 px-3 py-2 text-xs text-white backdrop-blur">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span className="truncate">{ph.filename}</span>
+                        <span className="ml-auto opacity-70">Processing</span>
+                      </span>
+                    )}
+                    {selecting && (
+                      <span
+                        className={cn(
+                          'absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full border-2 border-white',
+                          isSel ? 'bg-gold' : 'bg-black/30',
+                        )}
+                      >
+                        {isSel && <Check className="h-3.5 w-3.5 text-ink" />}
+                      </span>
+                    )}
+                  </button>
+                </Reveal>
               );
             })}
           </div>
@@ -686,6 +737,24 @@ function Gallery({ ev }: { ev: EventDetail }) {
         />
       )}
     </div>
+  );
+}
+
+/** Thumbnail that fades in once loaded, over its own main colour. */
+function FadeImg({ src, alt, ratio }: { src: string; alt: string; ratio?: string }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onLoad={() => setLoaded(true)}
+      className={cn(
+        'w-full transition-[opacity,transform] duration-700 ease-out',
+        loaded ? 'scale-100 opacity-100' : 'scale-[1.02] opacity-0',
+      )}
+      style={ratio ? { aspectRatio: ratio } : undefined}
+    />
   );
 }
 
@@ -789,7 +858,7 @@ function SettingsDrawer({
                 type="checkbox"
                 checked={hostUpload}
                 onChange={(e) => setHostUpload(e.target.checked)}
-                className="mt-1 h-4 w-4 accent-[#c9a45c]"
+                className="mt-1 h-4 w-4 accent-[#0f5e5a]"
               />
               <span>
                 <span className="block text-sm font-medium">Let the client upload photos</span>

@@ -19,7 +19,12 @@ import {
   ne,
   photos,
 } from '@snap5/db';
-import { UPLOAD_PART_BYTES, type CompleteUploadInput, type CreateUploadInput } from '@snap5/shared';
+import {
+  isHexColor,
+  UPLOAD_PART_BYTES,
+  type CompleteUploadInput,
+  type CreateUploadInput,
+} from '@snap5/shared';
 import { DbService } from '../db/db.module';
 import { permissionsFor } from '../events/events.service';
 import { PermissionService, UUID_RE } from '../permissions/permission.service';
@@ -192,6 +197,7 @@ export class PhotosService {
           bytes: photos.originalBytes,
           width: photos.width,
           height: photos.height,
+          colors: photos.colors,
           takenAt: photos.takenAt,
           createdAt: photos.createdAt,
           objectKey: photos.objectKey,
@@ -212,13 +218,14 @@ export class PhotosService {
     );
     // URLs are minted only after the permission check above (5-15 min lifetime).
     const signed = await Promise.all(
-      rows.map(async ({ objectKey: key, workspaceId: ws, eventId: ev, ...r }) => {
-        if (r.status !== 'ready') return { ...r, thumbUrl: null, webUrl: null };
+      rows.map(async ({ objectKey: key, workspaceId: ws, eventId: ev, colors, ...r }) => {
+        if (r.status !== 'ready') return { ...r, colors: null, thumbUrl: null, webUrl: null };
         const [thumbUrl, webUrl] = await Promise.all([
           this.storage.signGet(objectKey(ws, ev, 'thumb', key, '.webp')),
           this.storage.signGet(objectKey(ws, ev, 'web', key, '.webp')),
         ]);
-        return { ...r, thumbUrl, webUrl };
+        // Colours feed CSS on the page: pass on strict #rrggbb values only.
+        return { ...r, colors: (colors ?? []).filter(isHexColor), thumbUrl, webUrl };
       }),
     );
     return {

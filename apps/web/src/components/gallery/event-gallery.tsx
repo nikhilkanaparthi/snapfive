@@ -1,9 +1,11 @@
 'use client';
 
 import {
+  ambientPalette,
   EVENT_TYPE_CONFIG,
   EVENT_TYPES,
   can,
+  paletteFromPhotos,
   type Action,
   type EventRole,
   type EventType,
@@ -21,7 +23,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { EventBackground } from '@/components/backgrounds/event-background';
+import { LivingBackground } from '@/components/living/living-background';
+import { LetterReveal, Reveal } from '@/components/living/motion';
 import { Logo } from '@/components/logo';
 import { cn } from '@/lib/utils';
 import { DEMO_EVENTS } from '@/lib/demo';
@@ -64,21 +67,28 @@ export function EventGallery({ type }: { type: EventType }) {
     () => Array.from({ length: 24 }, (_, i) => i + currentAlbum * 100 + type.length * 7),
     [currentAlbum, type],
   );
-  const dark = cfg.theme.dark;
+  // Demo photos are drawn from the type's palette, so the page themes itself
+  // from those colours, exactly as a real event does from its photos.
+  const living = useMemo(
+    () =>
+      paletteFromPhotos([
+        // Like real photos: the two base shades dominate, the accent is a highlight.
+        [cfg.theme.palette[0], cfg.theme.palette[1], cfg.theme.palette[2], cfg.theme.accent],
+        [cfg.theme.palette[1], cfg.theme.palette[0], cfg.theme.accent],
+        [cfg.theme.palette[0], cfg.theme.palette[2], cfg.theme.palette[1]],
+      ]) ?? ambientPalette(type),
+    [cfg, type],
+  );
+  const dark = living.dark;
 
   return (
-    <div className={cn('min-h-screen', dark ? 'bg-ink text-white' : 'bg-ivory text-ink')}>
+    <div
+      className="relative isolate min-h-screen"
+      style={{ backgroundColor: living.ground, color: living.ink }}
+    >
+      <LivingBackground palette={living} className="fixed -z-10" />
       {/* Cover */}
       <header className="relative isolate h-[72svh] min-h-[520px] overflow-hidden">
-        <EventBackground type={type} />
-        <div
-          className={cn(
-            'absolute inset-0',
-            dark
-              ? 'bg-gradient-to-b from-transparent from-75% to-ink'
-              : 'bg-gradient-to-b from-transparent from-70% to-ivory',
-          )}
-        />
         <div className="container relative flex items-center justify-between pt-5">
           <Link
             href="/"
@@ -114,11 +124,8 @@ export function EventGallery({ type }: { type: EventType }) {
           <p className="anim-fade-up text-xs uppercase tracking-[0.3em] opacity-70">
             {cfg.label} · {demo.date}
           </p>
-          <h1
-            className="anim-fade-up mt-4 font-display text-5xl font-medium tracking-tight sm:text-7xl"
-            style={{ '--delay': '0.1s' } as React.CSSProperties}
-          >
-            {demo.title}
+          <h1 className="mt-4 text-balance font-display text-5xl sm:text-7xl">
+            <LetterReveal text={demo.title} />
           </h1>
           <p
             className="anim-fade-up mt-4 text-sm opacity-75"
@@ -150,8 +157,9 @@ export function EventGallery({ type }: { type: EventType }) {
       <div
         className={cn(
           'sticky top-0 z-30 border-b backdrop-blur-xl',
-          dark ? 'border-white/10 bg-ink/80' : 'border-ink/5 bg-ivory/85',
+          dark ? 'border-white/10' : 'border-ink/5',
         )}
+        style={{ backgroundColor: `${living.ground}cc` }}
       >
         <div className="container flex flex-wrap items-center justify-between gap-3 py-3">
           <nav className="flex gap-1 overflow-x-auto">
@@ -160,13 +168,14 @@ export function EventGallery({ type }: { type: EventType }) {
                 key={a}
                 onClick={() => setAlbum(i)}
                 className={cn(
-                  'whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition',
-                  i === currentAlbum
-                    ? dark
-                      ? 'bg-white text-ink'
-                      : 'bg-ink text-ivory'
-                    : 'opacity-60 hover:opacity-100',
+                  'press whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium duration-300',
+                  i !== currentAlbum && 'opacity-60 hover:opacity-100',
                 )}
+                style={
+                  i === currentAlbum
+                    ? { backgroundColor: living.accent, color: living.onAccent }
+                    : undefined
+                }
               >
                 {a}
               </button>
@@ -204,17 +213,14 @@ export function EventGallery({ type }: { type: EventType }) {
       <main className="container py-8">
         <div className="columns-2 gap-3 sm:columns-3 lg:columns-4">
           {photos.map((seed, i) => (
-            <button
-              key={seed}
-              onClick={() => setOpen(i)}
-              className="group mb-3 block w-full overflow-hidden rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-            >
-              <PhotoTile
-                theme={cfg.theme}
-                seed={seed}
-                className="transition-transform duration-700 group-hover:scale-[1.03]"
-              />
-            </button>
+            <Reveal key={seed} index={i} className="mb-3 break-inside-avoid">
+              <button
+                onClick={() => setOpen(i)}
+                className="tile-lift group block w-full overflow-hidden rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              >
+                <PhotoTile theme={cfg.theme} seed={seed} />
+              </button>
+            </Reveal>
           ))}
         </div>
       </main>

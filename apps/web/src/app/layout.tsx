@@ -2,19 +2,13 @@ import { APP_NAME } from '@snap5/shared';
 import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
-import { Cormorant_Garamond, Manrope } from 'next/font/google';
+import { Geist } from 'next/font/google';
 import { Providers } from '@/components/auth/auth-provider';
 import './globals.css';
 
-// Type system: high-contrast editorial serif for display, refined geometric sans for UI.
-const sans = Manrope({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
-const display = Cormorant_Garamond({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  style: ['normal', 'italic'],
-  variable: '--font-display',
-  display: 'swap',
-});
+// Type system: one family, Geist. Headings use heavy weights with tight tracking
+// (see .font-display in globals.css); body and UI use regular/medium.
+const sans = Geist({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
 export const metadata: Metadata = {
   title: { default: `${APP_NAME} — Private event photo hosting`, template: `%s · ${APP_NAME}` },
@@ -26,7 +20,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [locale, messages] = await Promise.all([getLocale(), getMessages()]);
   return (
-    <html lang={locale} className={`${sans.variable} ${display.variable}`}>
+    <html lang={locale} className={sans.variable}>
       <body className="min-h-screen font-sans">
         <NextIntlClientProvider messages={messages}>
           <Providers>{children}</Providers>

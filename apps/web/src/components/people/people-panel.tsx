@@ -20,6 +20,7 @@ import {
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PhoneInput } from '@/components/ui/phone-input';
+import { Select } from '@/components/ui/select';
 import { api, ApiError, type AlbumSummary, type People, type Person } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -348,15 +349,18 @@ function InviteForm({
       )}
       {role === 'viewer' && (
         <>
-          <select
+          <Select
+            aria-label="Album access"
             value={access}
-            onChange={(e) => setAccess(e.target.value as typeof access)}
-            className="h-11 w-full rounded-2xl border border-ink/10 bg-white px-3 text-sm"
-          >
-            <option value="all">Can see all albums</option>
-            <option value="selected">Only selected albums…</option>
-            {people.groups.length > 0 && <option value="group">Part of a guest group…</option>}
-          </select>
+            onValueChange={(v) => setAccess(v as typeof access)}
+            options={[
+              { value: 'all', label: 'Can see all albums' },
+              { value: 'selected', label: 'Only selected albums…' },
+              ...(people.groups.length > 0
+                ? [{ value: 'group', label: 'Part of a guest group…' }]
+                : []),
+            ]}
+          />
           {access === 'selected' && (
             <div className="flex flex-wrap gap-1.5">
               {albums.map((a) => (
@@ -379,25 +383,20 @@ function InviteForm({
             </div>
           )}
           {access === 'group' && (
-            <select
+            <Select
+              aria-label="Guest group"
               value={groupId}
-              onChange={(e) => setGroupId(e.target.value)}
-              className="h-11 w-full rounded-2xl border border-ink/10 bg-white px-3 text-sm"
-            >
-              <option value="">Choose a group</option>
-              {people.groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+              onValueChange={setGroupId}
+              placeholder="Choose a group"
+              options={people.groups.map((g) => ({ value: g.id, label: g.name }))}
+            />
           )}
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={dl}
               onChange={(e) => setDl(e.target.checked)}
-              className="h-4 w-4 accent-[#c9a45c]"
+              className="h-4 w-4 accent-[#0f5e5a]"
             />{' '}
             Allow downloads (web size)
           </label>
@@ -476,38 +475,35 @@ function MemberRow({
       {open && !m.isYou && (
         <div className="space-y-3 border-t border-ink/5 p-3 text-sm">
           {people.assignableRoles.length > 1 && (
-            <select
+            <Select
+              size="sm"
+              aria-label="Role"
               value={m.role}
-              onChange={(e) => onChange({ role: e.target.value })}
-              className="h-10 w-full rounded-xl border border-ink/10 bg-white px-3"
-            >
-              {people.assignableRoles.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE[r]}
-                </option>
-              ))}
-            </select>
+              onValueChange={(v) => onChange({ role: v })}
+              options={people.assignableRoles.map((r) => ({ value: r, label: ROLE[r] }))}
+            />
           )}
           {m.role === 'viewer' && (
             <>
-              <select
+              <Select
+                size="sm"
+                aria-label="Album access"
                 value={m.groupId ? `g:${m.groupId}` : m.albumAccess}
-                className="h-10 w-full rounded-xl border border-ink/10 bg-white px-3"
-                onChange={(e) => {
-                  const v = e.target.value;
+                onValueChange={(v) => {
                   if (v === 'all') onChange({ albumAccess: 'all', groupId: null });
                   else if (v === 'selected') onChange({ albumAccess: 'selected', groupId: null });
                   else onChange({ albumAccess: 'selected', groupId: v.slice(2), albumIds: [] });
                 }}
-              >
-                <option value="all">All albums</option>
-                <option value="selected">Selected albums</option>
-                {people.groups.map((g) => (
-                  <option key={g.id} value={`g:${g.id}`}>
-                    Group: {g.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: 'all', label: 'All albums' },
+                  { value: 'selected', label: 'Selected albums' },
+                  ...people.groups.map((g, i) => ({
+                    value: `g:${g.id}`,
+                    label: `Group: ${g.name}`,
+                    separator: i === 0,
+                  })),
+                ]}
+              />
               {m.albumAccess === 'selected' && !m.groupId && (
                 <div className="flex flex-wrap gap-1.5">
                   {albums.map((a) => {
@@ -538,7 +534,7 @@ function MemberRow({
                   type="checkbox"
                   checked={m.canDownload}
                   onChange={(e) => onChange({ canDownload: e.target.checked })}
-                  className="h-4 w-4 accent-[#c9a45c]"
+                  className="h-4 w-4 accent-[#0f5e5a]"
                 />{' '}
                 Can download (web size)
               </label>

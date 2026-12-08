@@ -36,6 +36,7 @@ export async function runImageJob(db: Db, store: Store, { photoId }: ImageJobDat
         takenAt: out.takenAt,
         webBytes: out.web.length,
         thumbBytes: out.thumb.length,
+        colors: out.colors,
       })
       .where(eq(photos.id, photoId));
     return 'ready';

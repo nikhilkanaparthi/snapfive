@@ -10,9 +10,9 @@ import {
   type CountryCode,
 } from 'libphonenumber-js/max';
 import examples from 'libphonenumber-js/mobile/examples';
-import { ChevronDown } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { detectCountry, flagOf } from '@/lib/country';
+import { detectCountry } from '@/lib/country';
+import { CountryPicker } from './country-picker';
 import { cn } from '@/lib/utils';
 
 export interface PhoneValue {
@@ -110,42 +110,18 @@ export function PhoneInput({
           readOnly && 'bg-ink/5',
         )}
       >
-        <div className="relative flex items-center border-r border-ink/10 pl-3 pr-7">
-          <span className="pointer-events-none text-base">{flagOf(country)}</span>
-          <span className="pointer-events-none ml-1.5 text-sm text-ink/70">
-            +{getCountryCallingCode(country)}
-          </span>
-          <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-ink/40" />
-          <select
-            aria-label="Country"
-            value={country}
-            disabled={readOnly}
-            onChange={(e) => {
-              const c = e.target.value as CountryCode;
-              setCountry(c);
-              emit(c, national);
-            }}
-            className="absolute inset-0 cursor-pointer opacity-0"
-          >
-            {!mounted && <option value={country}>{country}</option>}
-            <optgroup label="Popular">
-              {countries.top.map((c) => (
-                <option
-                  key={c.code}
-                  value={c.code}
-                >{`${flagOf(c.code)} ${c.name} (+${c.dial})`}</option>
-              ))}
-            </optgroup>
-            <optgroup label="All countries">
-              {countries.rest.map((c) => (
-                <option
-                  key={c.code}
-                  value={c.code}
-                >{`${flagOf(c.code)} ${c.name} (+${c.dial})`}</option>
-              ))}
-            </optgroup>
-          </select>
-        </div>
+        <CountryPicker
+          value={country}
+          dial={getCountryCallingCode(country)}
+          disabled={readOnly}
+          top={countries.top}
+          rest={countries.rest}
+          onChange={(code) => {
+            const c = code as CountryCode;
+            setCountry(c);
+            emit(c, national);
+          }}
+        />
         <input
           id={id}
           type="tel"

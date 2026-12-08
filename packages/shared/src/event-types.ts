@@ -16,7 +16,7 @@ export interface EventTheme {
   /** Gradient stops used for cards, covers and placeholder tiles. */
   palette: readonly [string, string, string];
   accent: string;
-  /** true = dark background, light text */
+  /** true = dark background, light text. Every type's living mood is dark. */
   dark: boolean;
 }
 
@@ -36,7 +36,7 @@ export const EVENT_TYPE_CONFIG: Record<EventType, EventTypeConfig> = {
     tagline: 'Every ritual, every smile, beautifully kept.',
     emoji: '💍',
     albumTemplates: ['Haldi', 'Mehendi', 'Sangeet', 'Wedding', 'Reception'],
-    theme: { palette: ['#fdf2f0', '#f6d7cf', '#d9a86c'], accent: '#b8873b', dark: false },
+    theme: { palette: ['#fdf2f0', '#f6d7cf', '#d9a86c'], accent: '#b8873b', dark: true },
   },
   birthday: {
     type: 'birthday',
@@ -44,7 +44,7 @@ export const EVENT_TYPE_CONFIG: Record<EventType, EventTypeConfig> = {
     tagline: 'Candles, cake and all the chaos in between.',
     emoji: '🎂',
     albumTemplates: ['Cake cutting', 'Party', 'Family', 'Candids'],
-    theme: { palette: ['#fff7ed', '#fbcfe8', '#a78bfa'], accent: '#ec4899', dark: false },
+    theme: { palette: ['#fff7ed', '#fbcfe8', '#a78bfa'], accent: '#ec4899', dark: true },
   },
   corporate: {
     type: 'corporate',
@@ -60,7 +60,7 @@ export const EVENT_TYPE_CONFIG: Record<EventType, EventTypeConfig> = {
     tagline: 'Annual days and sports days, only for families.',
     emoji: '🎓',
     albumTemplates: ['Annual day', 'Sports day', 'Prize distribution', 'Class photos'],
-    theme: { palette: ['#f0fdf4', '#bbf7d0', '#facc15'], accent: '#16a34a', dark: false },
+    theme: { palette: ['#f0fdf4', '#bbf7d0', '#facc15'], accent: '#16a34a', dark: true },
   },
   festival: {
     type: 'festival',

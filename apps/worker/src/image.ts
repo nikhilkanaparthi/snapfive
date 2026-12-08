@@ -2,6 +2,7 @@ import exifr from 'exifr';
 import { fromBuffer } from 'file-type';
 import convertHeic from 'heic-convert';
 import sharp from 'sharp';
+import { dominantColors } from './colors';
 
 /** Real file types we accept, decided from magic bytes — never the client's claim. */
 export const ACCEPTED_IMAGE_TYPES = new Set([
@@ -22,6 +23,8 @@ export interface ProcessedImage {
   width: number;
   height: number;
   takenAt: Date | null;
+  /** Main colours, most dominant first (#rrggbb), for the photo-matched theme. */
+  colors: string[];
 }
 
 export class RejectedFileError extends Error {}
@@ -66,7 +69,7 @@ export async function processImage(original: Buffer): Promise<ProcessedImage> {
   if (!meta.width || !meta.height) throw new RejectedFileError('not a readable image');
   const swap = (meta.orientation ?? 1) >= 5;
 
-  const [web, thumb] = await Promise.all([
+  const [web, thumb, tiny] = await Promise.all([
     base()
       .resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 82 })
@@ -75,6 +78,8 @@ export async function processImage(original: Buffer): Promise<ProcessedImage> {
       .resize({ width: 480, height: 480, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 72 })
       .toBuffer(),
+    // 32×32 is plenty to find a photo's main colours.
+    base().resize(32, 32, { fit: 'cover' }).removeAlpha().raw().toBuffer(),
   ]);
 
   let takenAt: Date | null = null;
@@ -92,5 +97,6 @@ export async function processImage(original: Buffer): Promise<ProcessedImage> {
     width: swap ? meta.height : meta.width,
     height: swap ? meta.width : meta.height,
     takenAt,
+    colors: dominantColors(tiny),
   };
 }

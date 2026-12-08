@@ -92,7 +92,7 @@ export function PlanView({ workspaceId, eventId }: { workspaceId: string; eventI
           order_id: o.razorpayOrderId,
           name: APP_NAME,
           description: `${o.plan.name} plan`,
-          theme: { color: '#c9a45c' },
+          theme: { color: '#f4a11d' },
           handler: async (resp: Record<string, string>) => {
             try {
               // The server re-verifies the signature and the payment with Razorpay.

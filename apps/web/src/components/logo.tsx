@@ -9,7 +9,7 @@ export function Logo({ className, light }: { className?: string; light?: boolean
       className={cn('group inline-flex items-center gap-2.5', className)}
       aria-label={APP_NAME}
     >
-      <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-gold-light via-gold to-gold-dark shadow-[0_8px_24px_-8px_rgba(201,164,92,0.9)]">
+      <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-gold-light via-gold to-gold-dark shadow-[0_8px_24px_-8px_rgba(244,161,29,0.9)]">
         <svg
           viewBox="0 0 24 24"
           className="h-5 w-5 text-ink transition-transform duration-700 group-hover:rotate-[60deg]"

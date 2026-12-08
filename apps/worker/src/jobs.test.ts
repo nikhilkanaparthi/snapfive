@@ -13,7 +13,9 @@ import {
   type Db,
 } from '@snap5/db';
 import { inflateRawSync } from 'node:zlib';
+import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { runImageJob } from './jobs/image.job';
 import { purgeTrash, runLifecycle } from './jobs/lifecycle.job';
 import { runZipJob } from './jobs/zip.job';
 import type { NotifyJob } from './notify';
@@ -70,6 +72,44 @@ beforeAll(async () => {
         Buffer.from(`${v}:${pid}`),
       );
   }
+});
+
+describe('image job', () => {
+  it('stores the copies, dimensions and main colours (worker role may write colours)', async () => {
+    const PI = id(450);
+    // Two-tone image: 3/4 marigold, 1/4 deep teal.
+    const marigold = await sharp({
+      create: { width: 300, height: 400, channels: 3, background: '#f0a01e' },
+    })
+      .png()
+      .toBuffer();
+    const original = await sharp({
+      create: { width: 400, height: 400, channels: 3, background: '#0a5a50' },
+    })
+      .composite([{ input: marigold, left: 0, top: 0 }])
+      .jpeg({ quality: 95 })
+      .toBuffer();
+    await exec(`insert into photos (id, workspace_id, event_id, album_id, original_bytes, uploaded_by, status)
+      values ('${PI}','${WS}','${EV}','${ALB}',${original.length},'${OWNER}','processing')`);
+    const [p] = await db.select().from(photos).where(eq(photos.id, PI));
+    store.objects.set(objectKey(WS, EV, 'original', p!.objectKey), original);
+
+    expect(await asWorker((tx) => runImageJob(tx, store, { photoId: PI }))).toBe('ready');
+    const [done] = await db.select().from(photos).where(eq(photos.id, PI));
+    expect(done!.status).toBe('ready');
+    expect(done!.width).toBe(400);
+    expect(done!.colors).toHaveLength(2);
+    const [main, second] = done!.colors!;
+    // JPEG shifts colours slightly; check they are close to the source shades.
+    const near = (hex: string, target: [number, number, number]) =>
+      Math.hypot(
+        parseInt(hex.slice(1, 3), 16) - target[0],
+        parseInt(hex.slice(3, 5), 16) - target[1],
+        parseInt(hex.slice(5, 7), 16) - target[2],
+      ) < 20;
+    expect(near(main!, [240, 160, 30])).toBe(true);
+    expect(near(second!, [10, 90, 80])).toBe(true);
+  });
 });
 
 describe('ZIP job', () => {

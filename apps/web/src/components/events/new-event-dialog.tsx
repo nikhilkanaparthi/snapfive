@@ -2,11 +2,12 @@
 
 import { createEventSchema, EVENT_TYPE_CONFIG, EVENT_TYPES, type EventType } from '@snap5/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, X } from 'lucide-react';
+import { Loader2, Plus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { EventBackground } from '@/components/backgrounds/event-background';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { api, ApiError, type Client } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -173,23 +174,26 @@ export function NewEventDialog({
             />
           </label>
           {studio && (
-            <label className="mt-4 block">
+            <div className="mt-4">
               <span className="text-sm font-medium">
                 Client <span className="text-ink/40">(optional)</span>
               </span>
-              <select
+              <Select
+                aria-label="Client"
+                className="mt-2"
                 value={clientId}
-                onChange={(e) => setClientId(e.target.value)}
-                className="mt-2 h-12 w-full rounded-2xl border border-ink/10 bg-white px-4 outline-none focus:border-gold focus:ring-4 focus:ring-gold/15"
-              >
-                <option value="">No client yet</option>
-                {clients.data?.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-                <option value="__new">+ New client…</option>
-              </select>
+                onValueChange={setClientId}
+                options={[
+                  { value: '', label: 'No client yet' },
+                  ...(clients.data ?? []).map((c) => ({ value: c.id, label: c.name })),
+                  {
+                    value: '__new',
+                    label: 'New client…',
+                    icon: <Plus className="h-4 w-4" />,
+                    separator: true,
+                  },
+                ]}
+              />
               {clientId === '__new' && (
                 <input
                   required
@@ -200,7 +204,7 @@ export function NewEventDialog({
                   className="mt-2 h-12 w-full rounded-2xl border border-ink/10 bg-white px-4 outline-none focus:border-gold focus:ring-4 focus:ring-gold/15"
                 />
               )}
-            </label>
+            </div>
           )}
           {err && (
             <p role="alert" className="mt-4 text-sm text-rose-600">

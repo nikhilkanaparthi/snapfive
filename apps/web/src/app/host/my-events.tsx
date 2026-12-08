@@ -24,9 +24,10 @@ import { useAuth, useMe } from '@/components/auth/auth-provider';
 import { FullPageSpinner, RequireAuth } from '@/components/auth/require-auth';
 import { EventBackground } from '@/components/backgrounds/event-background';
 import { Logo } from '@/components/logo';
+import { StorageCard } from '@/components/billing/storage-card';
 import { NewEventDialog } from '@/components/events/new-event-dialog';
 import { Button } from '@/components/ui/button';
-import { api, formatBytes, type EventSummary, type Quota } from '@/lib/api';
+import { api, type EventSummary, type Quota } from '@/lib/api';
 
 /** Signed-in home for a personal account ("I'm sharing my own event"). */
 export function MyEvents() {
@@ -203,22 +204,22 @@ function EventsPanel({ workspaceId }: { workspaceId: string }) {
   if (isLoading) return <Loader2 className="h-6 w-6 animate-spin text-gold-dark" />;
   if (!data?.events.length)
     return (
-      <section className="relative isolate overflow-hidden rounded-[2rem] text-ink shadow-lift">
+      <section className="relative isolate overflow-hidden rounded-[2rem] text-white shadow-lift">
         <EventBackground type="wedding" />
-        <div className="absolute inset-0 bg-gradient-to-r from-white/70 via-white/30 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/45 via-black/15 to-transparent" />
         <div className="relative flex min-h-[340px] flex-col justify-end p-8">
-          <span className="glass-light w-fit rounded-full px-3 py-1 text-xs text-ink/70">
+          <span className="glass w-fit rounded-full px-3 py-1 text-xs text-white/80">
             {t('noEvents')}
           </span>
           <h2 className="mt-4 max-w-md font-display text-4xl font-medium leading-tight">
             {t('emptyTitle')}
           </h2>
-          <p className="mt-3 max-w-md text-ink/70">{t('emptyBody')}</p>
+          <p className="mt-3 max-w-md text-white/75">{t('emptyBody')}</p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Button onClick={() => setCreating(true)}>
+            <Button variant="gold" onClick={() => setCreating(true)}>
               <Plus className="h-4 w-4" /> {t('createEvent')}
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="glass">
               <Link href="/demo/host">
                 <Eye className="h-4 w-4" /> {t('previewLink')}
               </Link>
@@ -230,7 +231,8 @@ function EventsPanel({ workspaceId }: { workspaceId: string }) {
     );
   return (
     <section>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <StorageCard quota={data.quota} planHref="/host/plan" />
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {data.events.map((e) => {
           const cfg = EVENT_TYPE_CONFIG[e.type];
           return (
@@ -268,9 +270,6 @@ function EventsPanel({ workspaceId }: { workspaceId: string }) {
           </span>
         </button>
       </div>
-      <p className="mt-4 text-sm text-ink/50">
-        Storage: {formatBytes(data.quota.usedBytes)} of {formatBytes(data.quota.limitBytes)} used
-      </p>
       {creating && create}
     </section>
   );

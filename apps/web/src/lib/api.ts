@@ -158,6 +158,8 @@ export interface PhotoItem {
   bytes: number;
   width: number | null;
   height: number | null;
+  /** Main colours (#rrggbb), used to theme the page to match the photos. */
+  colors?: string[] | null;
   takenAt: string | null;
   createdAt: string;
   thumbUrl?: string | null;
@@ -170,7 +172,8 @@ export interface Client {
   email: string | null;
 }
 
-export function formatBytes(n: number): string {
+/** `precise`: one decimal below 100 (e.g. 15.6 GB), so used + left visibly add up. */
+export function formatBytes(n: number, precise = false): string {
   if (n < 1024) return `${n} B`;
   const units = ['KB', 'MB', 'GB', 'TB'];
   let v = n / 1024;
@@ -179,7 +182,8 @@ export function formatBytes(n: number): string {
     v /= 1024;
     i++;
   }
-  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+  const shown = v < (precise ? 100 : 10) ? String(Number(v.toFixed(1))) : String(Math.round(v));
+  return `${shown} ${units[i]}`;
 }
 
 // ---- Sprint 3: décor ----

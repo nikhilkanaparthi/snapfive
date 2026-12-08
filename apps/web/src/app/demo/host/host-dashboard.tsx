@@ -28,6 +28,7 @@ import { PhotoTile } from '@/components/gallery/photo-tile';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { StorageCard } from '@/components/billing/storage-card';
 
 type Via = 'direct' | 'studio';
 type Channel = 'whatsapp' | 'sms' | 'email';
@@ -111,7 +112,6 @@ export function HostDashboard({ via }: { via: Via }) {
   // A studio's client invites guests; "Deliver to client" is the studio's own wording.
   const inviteLabel = via === 'direct' ? p('deliver') : t('inviteGuests');
   const usedGb = 9.4;
-  const pct = Math.round((usedGb / plan.storageGb) * 100);
   const totalPhotos = ALBUMS.reduce((n, a) => n + a.photos, 0);
 
   return (
@@ -197,22 +197,16 @@ export function HostDashboard({ via }: { via: Via }) {
         </section>
 
         {/* Stats */}
-        <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section
+          className={cn(
+            'mt-6 grid gap-4 sm:grid-cols-2',
+            via === 'direct' ? 'lg:grid-cols-3' : 'lg:grid-cols-4',
+          )}
+        >
           <Stat icon={Images} label={t('photos')} value={totalPhotos.toLocaleString('en-IN')} />
           <Stat icon={Users} label={p('guests')} value={String(PEOPLE.length + 21)} />
           {via === 'direct' ? (
-            <>
-              <div className="flex items-center gap-4 rounded-3xl bg-white p-6 shadow-sm">
-                <Ring pct={pct} />
-                <div>
-                  <p className="text-sm text-ink/50">{t('storage')}</p>
-                  <p className="font-display text-2xl">
-                    {usedGb} GB <span className="text-base text-ink/40">/ {plan.storageGb} GB</span>
-                  </p>
-                </div>
-              </div>
-              <Stat icon={CalendarDays} label={t('daysLeft')} value="161" />
-            </>
+            <Stat icon={CalendarDays} label={t('daysLeft')} value="161" />
           ) : (
             <div className="rounded-3xl bg-ink p-6 text-ivory shadow-sm sm:col-span-2">
               <p className="font-display text-xl">
@@ -225,6 +219,13 @@ export function HostDashboard({ via }: { via: Via }) {
             </div>
           )}
         </section>
+        {via === 'direct' && (
+          <StorageCard
+            className="mt-4"
+            planHref="/sign-in"
+            quota={{ usedBytes: usedGb * 1024 ** 3, limitBytes: plan.storageGb * 1024 ** 3 }}
+          />
+        )}
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
           <div className="space-y-6">
@@ -469,27 +470,6 @@ function Stat({ icon: Icon, label, value }: { icon: typeof Images; label: string
       <Icon className="h-5 w-5 text-gold-dark" />
       <p className="mt-4 font-display text-3xl">{value}</p>
       <p className="text-sm text-ink/50">{label}</p>
-    </div>
-  );
-}
-
-function Ring({ pct }: { pct: number }) {
-  return (
-    <div className="relative h-16 w-16 shrink-0">
-      <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
-        <circle cx="18" cy="18" r="15.5" fill="none" stroke="#0c0a0912" strokeWidth="3.5" />
-        <circle
-          cx="18"
-          cy="18"
-          r="15.5"
-          fill="none"
-          stroke="#c9a45c"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeDasharray={`${(pct / 100) * 97.4} 97.4`}
-        />
-      </svg>
-      <span className="absolute inset-0 grid place-items-center text-sm font-medium">{pct}%</span>
     </div>
   );
 }

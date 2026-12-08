@@ -187,7 +187,16 @@
     "comingSoon": "Coming soon",
     "previewLink": "See what your event page will look like",
     "account": "Your account",
-    "noEvents": "No events yet"
+    "noEvents": "No events yet",
+    "storageCard": {
+      "title": "Your storage",
+      "used": "used",
+      "left": "left",
+      "note": "Out of {total}. Only your original photos count.",
+      "almost": "Almost full. Get more space so you can keep adding photos.",
+      "full": "Your storage is full. Get more space to add more photos.",
+      "getMore": "Get more space"
+    }
   },
   "auth": {
     "title": "Welcome to {app}",

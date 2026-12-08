@@ -23,7 +23,7 @@ REVOKE ALL ON FUNCTION app.workspace_usage_bytes(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.workspace_usage_bytes(uuid) TO snap5_app;
 GRANT USAGE ON SCHEMA public TO snap5_worker;
 GRANT SELECT ON photos, theme_media, themes, events, albums, workspaces TO snap5_worker;
-GRANT UPDATE (status, width, height, taken_at, web_bytes, thumb_bytes) ON photos TO snap5_worker;
+GRANT UPDATE (status, width, height, taken_at, web_bytes, thumb_bytes, colors) ON photos TO snap5_worker;
 GRANT UPDATE (status, width, height, duration_sec, processed_bytes, poster_key) ON theme_media TO snap5_worker;
 GRANT USAGE ON SCHEMA app TO snap5_worker;
 GRANT EXECUTE ON FUNCTION app.workspace_role(uuid), app.current_user_id(), app.check_tenant_consistency(),

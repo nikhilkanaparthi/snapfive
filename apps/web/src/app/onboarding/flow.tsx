@@ -90,7 +90,7 @@ export function OnboardingFlow() {
 
   const step = created ? 2 : kind ? 1 : 0;
   const bg = BG[kind ?? 'none'];
-  const dark = bg !== 'wedding';
+  const dark = true; // every event mood is a dark, living background
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
@@ -207,7 +207,7 @@ export function OnboardingFlow() {
                       <p role="alert" className="text-sm text-rose-600">
                         {create.error instanceof ApiError &&
                         create.error.body?.code === 'beta_closed'
-                          ? 'Snap5 is in private beta. If someone invited you to their event, open the link they sent — otherwise we’ll let you in soon!'
+                          ? `${APP_NAME} is in private beta. If someone invited you to their event, open the link they sent — otherwise we’ll let you in soon!`
                           : create.error instanceof ApiError
                             ? create.error.message
                             : 'Something went wrong'}

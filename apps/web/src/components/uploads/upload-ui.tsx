@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { formatBytes } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { UploadItem, Uploader } from './use-uploader';
@@ -216,23 +217,16 @@ export function UploadSheet({
               {totals.uploading ? <ChevronDown className="h-5 w-5" /> : <X className="h-5 w-5" />}
             </button>
           </div>
-          <label className="mt-4 flex items-center gap-3 text-sm">
+          <div className="mt-4 flex items-center gap-3 text-sm">
             <span className="text-ink/60">To album</span>
-            <span className="relative">
-              <select
-                value={albumId}
-                onChange={(e) => onAlbumChange(e.target.value)}
-                className="h-10 appearance-none rounded-full border border-ink/10 bg-white pl-4 pr-9 font-medium outline-none focus:border-gold"
-              >
-                {albums.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-ink/40" />
-            </span>
-          </label>
+            <Select
+              size="pill"
+              aria-label="To album"
+              value={albumId}
+              onValueChange={onAlbumChange}
+              options={albums.map((a) => ({ value: a.id, label: a.name }))}
+            />
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-7 py-6">
